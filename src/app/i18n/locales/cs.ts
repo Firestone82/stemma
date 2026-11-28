@@ -374,7 +374,7 @@ export const cs: Catalogue = {
   'overview.tip.layout': 'Graf se kreslí sám shora dolů kolem osoby uprostřed: děti bez vlastní rodiny stojí ve sloupci pod sebou a čáry se nekříží.',
   'overview.tip.print': 'Tisk vyplní arch kartami tak velkými, jak papír dovolí. Zvolte papír a kam až strom sahá.',
   'overview.tip.move':
-    'Tažením rámečku vyberete karty. Pro posun podržte Alt nebo použijte prostřední tlačítko myši. K přiblížení použijte kolečko nebo gesto dvěma prsty. Klávesa F přizpůsobí strom oknu.',
+    'Tažením posunete strom. Tažením pravým tlačítkem myši nakreslíte rámeček, který vybere karty. K přiblížení použijte kolečko nebo gesto dvěma prsty. Klávesa F přizpůsobí strom oknu.',
   'overview.tip.keys': 'Když je někdo vybraný, šipkami přejdete na jeho rodiče, děti a sousedy.',
   'overview.tip.find': 'Klávesou Ctrl+F (na Macu Cmd+F) hledáte v seznamu osob.',
   'overview.tip.save':

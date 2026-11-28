@@ -75,19 +75,47 @@ describe('App', () => {
     expect(preview?.querySelectorAll('li').length).toBeLessThan(29);
   });
 
+  it('opens the menu on a right click that does not drag', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const stage = el.querySelector('.stage')!;
+    const pointer = (type: string) =>
+      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 2, clientX: 10, clientY: 10 }));
+    // Asked for at the press (macOS, Linux): it opens on release.
+    pointer('pointerdown');
+    stage.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 }));
+    await fixture.whenStable();
+    expect(el.querySelector('stemma-context-menu')).toBeNull();
+    pointer('pointerup');
+    await fixture.whenStable();
+    expect(el.querySelector('stemma-context-menu')).not.toBeNull();
+  });
+
   it('selects a box of cards and bulk deletes them in one undo step', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     const stage = el.querySelector('.stage')!;
-    const pointer = (type: string, clientX: number, clientY: number) => {
-      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }));
+    const pointer = (type: string, clientX: number, clientY: number, button = 2) => {
+      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', button, clientX, clientY }));
     };
+    const store = TestBed.inject(TreeStore);
+    // A left drag moves the chart and selects nothing.
+    pointer('pointerdown', 0, 0, 0);
+    pointer('pointermove', 60, 60, 0);
+    pointer('pointerup', 60, 60, 0);
+    await fixture.whenStable();
+    expect(store.selection()?.kind).not.toBe('people');
+    // A right drag draws a box, and the menu the browser asks for on release is not opened.
     pointer('pointerdown', -100000, -100000);
     pointer('pointermove', 100000, 100000);
     pointer('pointerup', 100000, 100000);
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 100000, clientY: 100000 });
+    stage.dispatchEvent(menu);
     await fixture.whenStable();
-    const store = TestBed.inject(TreeStore);
+    expect(menu.defaultPrevented).toBe(true);
+    expect(el.querySelector('stemma-context-menu')).toBeNull();
     expect(store.selection()?.kind).toBe('people');
     const selected = el.querySelectorAll('g.card[aria-pressed="true"]');
     expect(selected.length).toBeGreaterThan(1);

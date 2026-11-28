@@ -370,7 +370,7 @@ export const en = {
     'The chart draws itself from top to bottom around the person in the middle: children with no family of their own are stacked in a column, and no lines cross.',
   'overview.tip.print': 'Print fills the sheet with cards as big as the paper allows. Choose the paper and how far the tree reaches.',
   'overview.tip.move':
-    'Drag a box on the chart to select cards. Hold Alt or drag with the middle mouse button to pan. Scroll or pinch to zoom. Press F to fit the chart.',
+    'Drag to move the chart. Drag with the right mouse button to draw a box that selects cards. Scroll or pinch to zoom. Press F to fit the chart.',
   'overview.tip.keys': 'With someone selected, the arrow keys move to their parents, children and neighbours.',
   'overview.tip.find': 'Press Ctrl+F (Cmd+F on a Mac) to search the list of people.',
   'overview.tip.save':
