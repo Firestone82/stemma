@@ -254,7 +254,7 @@ export class TreeChart {
 
   /** A balloon brings its families onto the chart, with the nearest of them (the father, the first child, the partner) in view. */
   protected onBalloonPick(id: string): void {
-    if (this.ignoreBoxClick || this.gestures.swallowClick()) return;
+    if (this.gestures.swallowClick()) return;
     const balloon = this.model.balloons().find((b) => b.id === id);
     if (!balloon) return;
     if (!this.model.focusedActive()) this.familyView.add(balloon.keys, balloon.people[0]);
@@ -523,8 +523,12 @@ export class TreeChart {
     return selection?.kind === 'people' ? selection.ids : null;
   });
   protected readonly marquee = signal<{ left: number; top: number; width: number; height: number } | null>(null);
+  /** A right-button press that draws a box once it moves; until then it may still be a plain right click. */
   private boxDrag: { id: number; x: number; y: number; rect: DOMRect } | null = null;
-  private ignoreBoxClick = false;
+  /** The menu asked for while the right button is down (on systems that ask at the press): opened on release, unless a box was drawn. */
+  private pendingMenu: { x: number; y: number; personId?: string } | null = null;
+  /** A box was just drawn: the menu the browser asks for on release (Windows) is not opened. */
+  private swallowMenu = false;
 
   protected deleteSelection(ids: ReadonlySet<string>): void {
     this.people.askDelete(ids);
@@ -532,10 +536,12 @@ export class TreeChart {
 
   // -- pointer ----------------------------------------------------------------
 
+  /** A left drag (or a middle one, or a finger) moves the chart; a right drag draws a box that selects the cards in it. */
   protected onPointerDown(e: PointerEvent): void {
-    this.ignoreBoxClick = false;
-    const control = (e.target as Element).closest('[role="button"], button');
-    if (!this.store.readOnly() && e.pointerType === 'mouse' && e.button === 0 && !e.altKey && (!control || e.shiftKey)) {
+    this.swallowMenu = false;
+    this.pendingMenu = null;
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      if (this.store.readOnly()) return;
       this.gestures.stopWheeling();
       this.viewport.stop();
       const rect = this.stageRef().nativeElement.getBoundingClientRect();
@@ -553,10 +559,18 @@ export class TreeChart {
     }
     const start = this.boxDrag;
     const box = this.marquee();
+    const menu = this.pendingMenu;
     this.boxDrag = null;
+    this.pendingMenu = null;
     this.marquee.set(null);
-    if (!box || e.type !== 'pointerup') return;
-    this.ignoreBoxClick = true;
+    if (!box) {
+      // Only a right click: the menu it asked for at the press opens now.
+      if (menu && e.type === 'pointerup') this.openMenu(menu);
+      return;
+    }
+    this.swallowMenu = true;
+    setTimeout(() => (this.swallowMenu = false), 300);
+    if (e.type !== 'pointerup') return;
     const x = e.clientX - start.rect.left;
     const y = e.clientY - start.rect.top;
     const left = Math.min(x, start.x);
@@ -593,7 +607,7 @@ export class TreeChart {
 
   protected onCardPick(personId: string, event: Event): void {
     event.stopPropagation();
-    if ((this.ignoreBoxClick && event instanceof MouseEvent && event.detail !== 0) || this.gestures.swallowClick()) return;
+    if (this.gestures.swallowClick()) return;
     if (this.ui.adding()?.personId !== personId) this.ui.adding.set(null);
     this.store.selectPerson(personId);
     // On a phone, a person tapped while zoomed far out is brought up close.
@@ -694,12 +708,24 @@ export class TreeChart {
   protected onContextMenu(event: MouseEvent, personId?: string): void {
     event.preventDefault();
     event.stopPropagation();
-    const box = this.host.nativeElement.getBoundingClientRect();
-    if (personId) {
-      if (this.ui.adding()?.personId !== personId) this.ui.adding.set(null);
-      this.store.selectPerson(personId);
+    // The release of a right drag that drew a box.
+    if (this.swallowMenu || this.marquee()) {
+      this.swallowMenu = false;
+      return;
     }
-    this.menu.set({ x: event.clientX - box.left, y: event.clientY - box.top, personId });
+    const box = this.host.nativeElement.getBoundingClientRect();
+    const at = { x: event.clientX - box.left, y: event.clientY - box.top, personId };
+    // Asked for at the press (macOS, Linux): it waits to see whether the press becomes a drag.
+    if (this.boxDrag) this.pendingMenu = at;
+    else this.openMenu(at);
+  }
+
+  private openMenu(at: { x: number; y: number; personId?: string }): void {
+    if (at.personId) {
+      if (this.ui.adding()?.personId !== at.personId) this.ui.adding.set(null);
+      this.store.selectPerson(at.personId);
+    }
+    this.menu.set(at);
   }
 
   protected onMenuPick(id: string): void {
