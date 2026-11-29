@@ -260,6 +260,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
         : undefined,
     ],
     ['added', p.added?.length ? p.added.join(' ') : undefined],
+    ['omitted', p.omitted?.length ? p.omitted.join(' ') : undefined],
     ['flipped', p.flipped?.length ? p.flipped.join(' ') : undefined],
     ['tiles', p.tiles || undefined],
     ['tilesBorderless', p.tilesBorderless ? 'true' : undefined],

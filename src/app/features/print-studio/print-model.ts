@@ -236,6 +236,15 @@ export class PrintModel {
         this.staged.set({});
       });
     });
+    // The studio opens (or a tree is read while it is open): whoever the print saved for the middle leaves out stays out.
+    effect(() => {
+      this.store.loadId();
+      if (!this.ui.printOpen()) return;
+      untracked(() => {
+        const left = this.kept()?.omitted;
+        if (left?.length) this.ui.setPrintOmitted(left);
+      });
+    });
   }
 
   private draw(request: PosterInput | null): void {
@@ -877,15 +886,30 @@ export class PrintModel {
     if (s.centerId === null) {
       const whole: PrintSettings = { ...s, centerId: null };
       delete whole.partnerId;
-      return whole;
+      return this.withOmitted(whole);
     }
     const p = this.poster();
     const drawn = p?.centerId === this.middleId() ? (p.partnerId ?? undefined) : undefined;
     const partnerId = s.partnerId === null ? null : (s.partnerId ?? drawn);
     const keep: PrintSettings = { ...s, centerId: this.middleId(), partnerId };
     if (partnerId === undefined) delete keep.partnerId;
-    return keep;
+    return this.withOmitted(keep);
   });
+
+  /** Settings to keep, with the people left out of the print (in the order of their ids, so the same people compare equal). */
+  private withOmitted(keep: PrintSettings): PrintSettings {
+    const omitted = [...this.ui.printOmitted()].sort();
+    const out = { ...keep };
+    if (omitted.length) out.omitted = omitted;
+    else delete out.omitted;
+    return out;
+  }
+
+  /** Takes the saved print for the print at hand, with the people it leaves out. */
+  private useKept(kept: PrintSettings, step: string): void {
+    this.store.update((doc) => useSavedPrint(doc, kept), step);
+    this.ui.setPrintOmitted(kept.omitted ?? []);
+  }
 
   /** The print settings kept for the couple in the middle, as kept (see TreeDocument.savedPrints). */
   private readonly kept = computed(() => {
@@ -937,7 +961,7 @@ export class PrintModel {
     const kept = this.kept();
     if (!kept) return;
     this.staged.set({});
-    this.store.update((doc) => useSavedPrint(doc, kept), 'print use');
+    this.useKept(kept, 'print use');
     this.ui.printEdited();
   }
 
@@ -949,8 +973,12 @@ export class PrintModel {
     this.staged.set({});
     const centerId = id || null;
     const kept = savedPrintOf(this.store.doc(), centerId);
-    if (kept) this.store.update((doc) => useSavedPrint(doc, kept), 'print');
-    else this.store.update((doc) => ({ ...doc, print: { ...printDefaults(doc.view), centerId } }), 'print');
+    if (kept) this.useKept(kept, 'print');
+    else {
+      this.store.update((doc) => ({ ...doc, print: { ...printDefaults(doc.view), centerId } }), 'print');
+      // Another print: nobody left out of it yet.
+      this.ui.setPrintOmitted([]);
+    }
     this.ui.printEdited();
   }
 
@@ -965,7 +993,7 @@ export class PrintModel {
     // Only what was kept for this very couple (not settings kept without naming a partner).
     if (kept && kept.partnerId !== undefined) {
       this.staged.set({});
-      this.store.update((doc) => useSavedPrint(doc, kept), 'print');
+      this.useKept(kept, 'print');
       this.ui.printEdited();
     } else {
       this.set({ partnerId });

@@ -85,6 +85,13 @@ export class UiState {
     this.omitRedo.set([]);
   }
 
+  /** The people a saved print leaves out, as the ones left out now; nothing to undo or redo there. */
+  setPrintOmitted(ids: readonly string[]): void {
+    this.printOmitted.set([...ids]);
+    this.omitSteps.set([]);
+    this.omitRedo.set([]);
+  }
+
   /** Everyone back in the print; nothing left to undo or redo there. */
   clearPrintOmitted(): void {
     this.printOmitted.set([]);

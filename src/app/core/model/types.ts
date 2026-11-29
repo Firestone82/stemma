@@ -370,6 +370,11 @@ export interface PrintSettings extends CardSettings {
    * family), whatever the reach above leaves out: the parents of a former partner, say.
    */
   added?: readonly string[];
+  /**
+   * People left out of the print by a click on their card or a line, by id. Only kept with the settings saved for a
+   * couple (TreeDocument.savedPrints): the print at hand holds them in the studio's state until it is saved.
+   */
+  omitted?: readonly string[];
   /** People whose partners stand on the other side of them, by id (see LayoutOptions.flipped); asked from a card's menu. */
   flipped?: readonly string[];
   /** How each couple stands, as a word at their marker: "married", "divorced". */

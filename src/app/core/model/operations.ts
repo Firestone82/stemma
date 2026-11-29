@@ -623,7 +623,9 @@ export function forgetPrintFor(doc: TreeDocument, kept: PrintSettings): TreeDocu
 
 /** Print settings kept for a couple, made the print's settings. */
 export function useSavedPrint(doc: TreeDocument, kept: PrintSettings): TreeDocument {
-  return { ...doc, print: { ...kept } };
+  // Who was left out is the studio's to hold (it is only kept with the saved print), not a setting of the print at hand.
+  const { omitted: _left, ...print } = kept;
+  return { ...doc, print };
 }
 
 /**

@@ -149,38 +149,40 @@
   }
 </div>
 <p class="summary">
-  {{ summary() }}
-  @if (note(); as n) {
-    <span [class.warn]="n.warn">{{ n.text }}</span>
-  }
-  @if (omitted(); as count) {
-    <span class="omitted">
-      {{ t('print.omitted', { count }) }}
-      <button type="button" class="link" (click)="restore.emit()">{{ t('print.omittedRestore') }}</button>
-    </span>
-  }
-  @if (added(); as count) {
-    <span class="omitted">
-      {{ t('print.addedPeople', { count }) }}
-      <button type="button" class="link" (click)="unadd.emit()">{{ t('print.unaddAll') }}</button>
-    </span>
-  }
-  @if (bent(); as count) {
-    <span class="omitted">
-      {{ t('print.bentLines', { count }) }}
-      <button type="button" class="link" (click)="unbend.emit()">{{ t('print.unbendAll') }}</button>
-    </span>
-  }
-  @if (gapped(); as count) {
-    <span class="omitted">
-      {{ t('print.widenedGaps', { count }) }}
-      <button type="button" class="link" (click)="ungap.emit()">{{ t('print.ungapAll') }}</button>
-    </span>
-  }
-  @if (moved(); as count) {
-    <span class="omitted">
-      {{ t('print.movedCards', { count }) }}
-      <button type="button" class="link" (click)="unmove.emit()">{{ t('print.unmoveAll') }}</button>
-    </span>
-  }
+  <span class="line">{{ summary() }}</span>
+  <span class="line extras">
+    @if (note(); as n) {
+      <span [class.warn]="n.warn">{{ n.text }}</span>
+    }
+    @if (omitted(); as count) {
+      <span class="omitted">
+        {{ t('print.omitted', { count }) }}
+        <button type="button" class="link" (click)="restore.emit()">{{ t('print.omittedRestore') }}</button>
+      </span>
+    }
+    @if (added(); as count) {
+      <span class="omitted">
+        {{ t('print.addedPeople', { count }) }}
+        <button type="button" class="link" (click)="unadd.emit()">{{ t('print.unaddAll') }}</button>
+      </span>
+    }
+    @if (bent(); as count) {
+      <span class="omitted">
+        {{ t('print.bentLines', { count }) }}
+        <button type="button" class="link" (click)="unbend.emit()">{{ t('print.unbendAll') }}</button>
+      </span>
+    }
+    @if (gapped(); as count) {
+      <span class="omitted">
+        {{ t('print.widenedGaps', { count }) }}
+        <button type="button" class="link" (click)="ungap.emit()">{{ t('print.ungapAll') }}</button>
+      </span>
+    }
+    @if (moved(); as count) {
+      <span class="omitted">
+        {{ t('print.movedCards', { count }) }}
+        <button type="button" class="link" (click)="unmove.emit()">{{ t('print.unmoveAll') }}</button>
+      </span>
+    }
+  </span>
 </p>
