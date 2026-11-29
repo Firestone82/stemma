@@ -375,6 +375,11 @@ export interface PrintSettings extends CardSettings {
    * couple (TreeDocument.savedPrints): the print at hand holds them in the studio's state until it is saved.
    */
   omitted?: readonly string[];
+  /**
+   * With nobody in the middle (centerId null): the families to print, by key (everyone born with that surname, see
+   * familyKeyMap, and their partners). The whole tree when not set. People in `added` come on top.
+   */
+  families?: readonly string[];
   /** People whose partners stand on the other side of them, by id (see LayoutOptions.flipped); asked from a card's menu. */
   flipped?: readonly string[];
   /** How each couple stands, as a word at their marker: "married", "divorced". */

@@ -13,6 +13,7 @@ import { SETTINGS_PAGE, SettingsSheet, settingsPageSvg, settingsText } from '../
 import { TileGrid, tileGrid } from '../../core/poster/tiles';
 import { Steps } from '../../core/layout/steps';
 import { PosterInput, PosterResult, ProgressStep, forgetLayouts, posterSteps, scopeOptions } from '../../core/poster/poster';
+import { familyChoices } from '../../core/model/family-keys';
 import { ADDABLE, Addable, RELATIVES, Relatives, relativesSettings, relativesToAdd, scopeDocument } from '../../core/poster/scope';
 import { FONTS, palette } from '../../core/poster/heritage';
 import { FileIo, safeFilename } from '../../core/services/file-io';
@@ -32,6 +33,7 @@ const RELAYOUT = new Set<keyof PrintSettings>([
   'orientation',
   'centerId',
   'partnerId',
+  'families',
   'ancestors',
   'descendants',
   'branches',
@@ -520,6 +522,47 @@ export class PrintModel {
     const flipped = this.settings().flipped ?? [];
     const next = flipped.includes(personId) ? flipped.filter((id) => id !== personId) : [...flipped, personId];
     this.set({ flipped: next.length ? next : undefined }, `print flip ${++this.stepCount}`);
+  }
+
+  /** Every family of the tree, for choosing which a print of the whole family is of. */
+  readonly familyChoices = computed(() => familyChoices(this.store.doc(), this.store.index()));
+
+  /** The families the whole family print is of, as chosen (none chosen: all of them). */
+  readonly chosenFamilies = computed(() => {
+    const keys = new Set(this.settings().families ?? []);
+    return this.familyChoices().filter((f) => keys.has(f.key));
+  });
+
+  /** Adds a family to those the whole family print is of, or takes it away; as one step, kept with the tree. */
+  toggleFamily(key: string): void {
+    const now = this.settings().families ?? [];
+    const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
+    this.set({ families: next.length ? next : undefined }, `print families ${++this.stepCount}`);
+  }
+
+  /** Back to every family. */
+  clearFamilies(): void {
+    this.set({ families: undefined }, `print families ${++this.stepCount}`);
+  }
+
+  /** People brought onto the print by hand and still in the tree, by name. */
+  readonly addedPeople = computed(() => {
+    const index = this.store.index();
+    return (this.settings().added ?? []).filter((id) => !!index.person(id)).map((id) => ({ id, name: this.i18n.name(index.person(id)) }));
+  });
+
+  /** Brings one more person onto the print (from the studio's list, not a card's menu); kept with the tree. */
+  addPerson(personId: string): void {
+    const added = this.settings().added ?? [];
+    if (!personId || added.includes(personId)) return;
+    this.set({ added: [...added, personId] }, `print add ${++this.stepCount}`);
+    this.ui.keepInPrint([personId]);
+  }
+
+  /** Takes a person brought on by hand off the print again. */
+  removeAdded(personId: string): void {
+    const rest = (this.settings().added ?? []).filter((id) => id !== personId);
+    this.set({ added: rest.length ? rest : undefined }, `print add ${++this.stepCount}`);
   }
 
   /** Nobody brought onto the print by hand any more. */

@@ -195,6 +195,7 @@ const KNOWN = {
       'gaps',
       'added',
       'omitted',
+      'families',
       'flipped',
       'ancestors',
       'descendants',
@@ -528,6 +529,9 @@ class Reader {
     if (added.length) print.added = added;
     const omitted = [...new Set((el.getAttribute('omitted') ?? '').split(/\s+/).filter(Boolean))];
     if (omitted.length) print.omitted = omitted;
+    // "novak|svoboda": the families a print of the whole family is of.
+    const families = [...new Set((el.getAttribute('families') ?? '').split('|').filter((k) => k !== ''))];
+    if (families.length) print.families = families;
     const flipped = [...new Set((el.getAttribute('flipped') ?? '').split(/\s+/).filter(Boolean))];
     if (flipped.length) print.flipped = flipped;
     const box = parseLegendBox(el.getAttribute('legendBox'));

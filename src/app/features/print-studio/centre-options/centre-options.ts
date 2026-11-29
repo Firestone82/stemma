@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { GAP_PERCENT } from '../../../core/model/types';
 import { LAYOUT, TIGHT_LAYOUT } from '../../../core/layout/types';
 import { I18n } from '../../../i18n/i18n';
@@ -7,6 +7,7 @@ import { Icon } from '../../../shared/icon/icon';
 import { SearchOption, SearchSelect } from '../../../shared/search-select/search-select';
 import { Switch } from '../../../shared/switch/switch';
 import { PrintModel } from '../print-model';
+import { TreeStore } from '../../../core/store/tree-store';
 
 type ArrangeKey = 'tight' | 'fill' | 'stackCouples' | 'amidPartners';
 
@@ -30,11 +31,49 @@ export class CentreOptions {
   protected readonly model = inject(PrintModel);
   protected readonly t = inject(I18n).t;
 
-  /** Everyone, after the whole family (nobody in the middle). */
-  protected readonly people = computed<SearchOption[]>(() => [
-    { id: '', label: this.t('print.wholeFamily') },
-    ...this.model.people().map((p) => ({ id: p.id, label: p.name, detail: p.dates })),
-  ]);
+  private readonly store = inject(TreeStore);
+
+  /** Everyone, for the person in the middle. */
+  protected readonly people = computed<SearchOption[]>(() => this.model.people().map((p) => ({ id: p.id, label: p.name, detail: p.dates })));
+
+  /** The person last in the middle, to go back to when the whole family is switched off. */
+  private readonly lastMiddle = signal('');
+
+  /** Families not chosen yet, to add one to the whole family print. */
+  protected readonly familyOptions = computed<SearchOption[]>(() => {
+    const chosen = new Set(this.model.settings().families ?? []);
+    return this.model
+      .familyChoices()
+      .filter((f) => !chosen.has(f.key))
+      .map((f) => ({ id: f.key, label: f.label || this.t('overview.noSurname'), detail: String(f.count) }));
+  });
+
+  /** People not on the print yet, to bring onto it. */
+  protected readonly memberOptions = computed<SearchOption[]>(() => {
+    const shown = new Set(this.model.poster()?.shown ?? []);
+    const added = new Set(this.model.settings().added ?? []);
+    return this.model
+      .people()
+      .filter((p) => !shown.has(p.id) && !added.has(p.id))
+      .map((p) => ({ id: p.id, label: p.name, detail: p.dates }));
+  });
+
+  protected setWhole(on: boolean): void {
+    if (on) {
+      this.lastMiddle.set(this.model.middleId());
+      this.model.chooseMiddle('');
+    } else {
+      this.model.chooseMiddle(this.lastMiddle() || this.store.doc().meta.homePersonId || this.model.people()[0]?.id || '');
+    }
+  }
+
+  protected addFamily(key: string): void {
+    if (key) this.model.toggleFamily(key);
+  }
+
+  protected addMember(id: string): void {
+    this.model.addPerson(id);
+  }
 
   protected readonly partners = computed<SearchOption[]>(() => [
     ...this.model.partners().map((p) => ({ id: p.id, label: p.label })),

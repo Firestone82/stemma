@@ -272,7 +272,18 @@ export function renderPoster(input: PosterInput): PosterResult {
  * people hidden from prints and those left out stay off all the same.
  */
 export function scopeOptions(settings: PrintSettings, centerId: string, partnerId: string | undefined, omit?: ReadonlySet<string>): ScopeOptions {
-  if (settings.centerId === null) return { centerId: '', ancestors: 'all', descendants: 'all', branches: 'all', showHidden: settings.showHidden, omit };
+  if (settings.centerId === null) {
+    return {
+      centerId: '',
+      ancestors: 'all',
+      descendants: 'all',
+      branches: 'all',
+      showHidden: settings.showHidden,
+      omit,
+      families: settings.families?.length ? new Set(settings.families) : undefined,
+      added: settings.added?.length ? new Set(settings.added) : undefined,
+    };
+  }
   return {
     centerId,
     partnerId,

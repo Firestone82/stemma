@@ -2,6 +2,43 @@
   display: grid;
 }
 
+/* Families and people of the whole family print, each with what is chosen under it as chips. */
+.whole {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 999px;
+
+  .count {
+    opacity: 0.6;
+    font-size: 0.85em;
+  }
+
+  .btn {
+    padding: 0;
+    width: 22px;
+    height: 22px;
+    min-height: 0;
+  }
+}
+
 /* The person, the swap button and the partner on one row. */
 .couple {
   display: grid;

@@ -70,6 +70,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   gaps: true,
   added: true,
   omitted: false,
+  families: true,
   flipped: true,
   unionText: true,
   tiles: true,

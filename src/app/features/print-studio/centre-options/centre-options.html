@@ -1,30 +1,72 @@
 <h3 id="print-g-middle">{{ t('print.middle') }}</h3>
-<div class="couple">
-  <div class="field">
-    <label for="print-center">{{ t('print.person') }}</label>
-    <stemma-search-select inputId="print-center" [options]="people()" [value]="model.middleId()" (valueChange)="setCenter($event)" />
-  </div>
-  <button
-    type="button"
-    class="btn icon ghost swap"
-    (click)="swap()"
-    [disabled]="!model.poster()?.partnerId"
-    [attr.aria-label]="t('print.swap')"
-    [title]="t('print.swap')"
-  >
-    <stemma-icon name="swap" [size]="17" />
-  </button>
-  <div class="field">
-    <label for="print-partner">{{ t('print.with') }}</label>
-    <stemma-search-select
-      inputId="print-partner"
-      [options]="partners()"
-      [value]="model.partnerChoice()"
-      [disabled]="model.wholeFamily() || !model.partners().length"
-      (valueChange)="setPartner($event)"
-    />
-  </div>
+<div class="studio-option">
+  <stemma-switch [checked]="model.wholeFamily()" (checkedChange)="setWhole($event)">{{ t('print.wholeFamily') }}</stemma-switch>
+  <span class="hint">{{ t('print.wholeFamilySwitchHint') }}</span>
 </div>
+@if (model.wholeFamily()) {
+  <div class="whole">
+    <div class="field">
+      <label for="print-family">{{ t('print.familyAdd') }}</label>
+      <stemma-search-select inputId="print-family" [options]="familyOptions()" [value]="''" (valueChange)="addFamily($event)" />
+    </div>
+    <ul class="chips" [attr.aria-label]="t('print.families')">
+      @for (f of model.chosenFamilies(); track f.key) {
+        <li class="chip">
+          {{ f.label || t('overview.noSurname') }}
+          <span class="count">{{ f.count }}</span>
+          <button type="button" class="btn icon small ghost" [attr.aria-label]="t('print.familyRemove', { name: f.label })" (click)="model.toggleFamily(f.key)">
+            <stemma-icon name="close" [size]="13" />
+          </button>
+        </li>
+      } @empty {
+        <li class="hint">{{ t('print.familiesAll') }}</li>
+      }
+    </ul>
+    <div class="field">
+      <label for="print-member">{{ t('print.memberAdd') }}</label>
+      <stemma-search-select inputId="print-member" [options]="memberOptions()" [value]="''" (valueChange)="addMember($event)" />
+    </div>
+    @if (model.addedPeople().length) {
+      <ul class="chips" [attr.aria-label]="t('print.members')">
+        @for (p of model.addedPeople(); track p.id) {
+          <li class="chip">
+            {{ p.name }}
+            <button type="button" class="btn icon small ghost" [attr.aria-label]="t('print.memberRemove', { name: p.name })" (click)="model.removeAdded(p.id)">
+              <stemma-icon name="close" [size]="13" />
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+} @else {
+  <div class="couple">
+    <div class="field">
+      <label for="print-center">{{ t('print.person') }}</label>
+      <stemma-search-select inputId="print-center" [options]="people()" [value]="model.middleId()" (valueChange)="setCenter($event)" />
+    </div>
+    <button
+      type="button"
+      class="btn icon ghost swap"
+      (click)="swap()"
+      [disabled]="!model.poster()?.partnerId"
+      [attr.aria-label]="t('print.swap')"
+      [title]="t('print.swap')"
+    >
+      <stemma-icon name="swap" [size]="17" />
+    </button>
+    <div class="field">
+      <label for="print-partner">{{ t('print.with') }}</label>
+      <stemma-search-select
+        inputId="print-partner"
+        [options]="partners()"
+        [value]="model.partnerChoice()"
+        [disabled]="!model.partners().length"
+        (valueChange)="setPartner($event)"
+      />
+    </div>
+  </div>
+}
 <div class="saved" role="group" aria-labelledby="print-saved-note">
   @if (model.saved()) {
     <span id="print-saved-note" class="note hint" [class.changed]="model.savedDiffers()">
