@@ -55,13 +55,15 @@
         [added]="model.addedCount()"
         (unadd)="model.clearAdded()"
         [lines]="model.poster()?.lines ?? []"
-        (lineCut)="model.omitBranch($event)"
+        [endedKeys]="model.endedKeys()"
+        (lineMenu)="openLineMenu($event)"
+        (lineEnd)="model.setLineEnd($event.key, $event.end)"
         [bent]="model.bentCount()"
         (unbend)="model.unbend()"
         [bentKeys]="model.bentKeys()"
         (lineUnbend)="model.unbend($event)"
         (lineBend)="model.bendLine($event.key, $event.points)"
-        (cardMove)="model.moveCard($event.personId, $event.dx, $event.dy, $event.alone)"
+        (cardsMove)="model.moveCards($event.personIds, $event.dx, $event.dy, $event.alone)"
         [gaps]="model.settings().gaps ?? {}"
         [gapped]="model.gappedCount()"
         [unitMm]="model.poster() ? model.poster()!.cardMm.w / model.poster()!.cardUnits.w : 0"
@@ -84,8 +86,7 @@
 </section>
 
 @if (menu(); as m) {
-  <div class="menu card-menu" role="menu" [attr.aria-label]="m.name" [style.left.px]="m.x" [style.top.px]="m.y">
-    <p class="menu-title">{{ m.name }}</p>
+  <stemma-context-menu [x]="m.x" [y]="m.y" [heading]="m.name" (closed)="menu.set(null)">
     @if (model.hasPartnerShown(m.id)) {
       <button type="button" class="menu-item" role="menuitem" (click)="flip()"><stemma-icon name="swap" />{{ t('print.menu.flip') }}</button>
     }
@@ -108,11 +109,35 @@
     } @else {
       <p class="menu-note">{{ t('print.menu.centre') }}</p>
     }
-  </div>
+    @if (menuOthers(); as count) {
+      <button type="button" class="menu-item" role="menuitem" (click)="hideSelected()">
+        <stemma-icon name="noPrint" />{{ t('print.menu.hideSelected', { count }) }}
+      </button>
+    }
+  </stemma-context-menu>
+}
+@if (lineMenu(); as l) {
+  <stemma-context-menu [x]="l.x" [y]="l.y" [heading]="t('print.menu.line')" (closed)="lineMenu.set(null)">
+    @if (l.bendOn) {
+      <button type="button" class="menu-item" role="menuitem" (click)="lineBend(l.bendOn)">{{ t('print.menu.addBend') }}</button>
+    }
+    @if (l.bendOff !== undefined) {
+      <button type="button" class="menu-item" role="menuitem" (click)="lineBend(l.bendOff)">{{ t('print.menu.removeBend') }}</button>
+    }
+    @if (l.bent) {
+      <button type="button" class="menu-item" role="menuitem" (click)="lineUnbend()">{{ t('print.menu.unbend') }}</button>
+    }
+    @if (l.ended) {
+      <button type="button" class="menu-item" role="menuitem" (click)="lineUnend()">{{ t('print.menu.unend') }}</button>
+    }
+    <div class="menu-sep" role="separator"></div>
+    <button type="button" class="menu-item" role="menuitem" (click)="lineCut()">
+      <stemma-icon name="noPrint" />{{ t('print.menu.lineCut', { count: l.cuts.length }) }}
+    </button>
+  </stemma-context-menu>
 }
 @if (boxMenu(); as b) {
-  <div class="menu card-menu" role="menu" [attr.aria-label]="t('print.namesGroup')" [style.left.px]="b.x" [style.top.px]="b.y">
-    <p class="menu-title">{{ t('print.namesGroup') }}</p>
+  <stemma-context-menu [x]="b.x" [y]="b.y" [heading]="t('print.namesGroup')" (closed)="boxMenu.set(null)">
     <button type="button" class="menu-item" role="menuitem" (click)="fitNamesBox()">{{ t('print.menu.fitNames') }}</button>
     <button type="button" class="menu-item" role="menuitem" (click)="toggleNamesBlock()">
       {{ model.settings().legendBlocks ? t('print.menu.namesFree') : t('print.menu.namesBlock') }}
@@ -120,5 +145,5 @@
     <button type="button" class="menu-item" role="menuitem" [disabled]="!model.view().legendBox && !model.view().legendAnchor" (click)="resetNamesBox()">
       {{ t('print.legendBox.reset') }}
     </button>
-  </div>
+  </stemma-context-menu>
 }

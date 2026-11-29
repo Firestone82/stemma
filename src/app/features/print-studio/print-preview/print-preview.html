@@ -87,6 +87,9 @@
           </svg>
         }
       </div>
+      @if (marquee(); as m) {
+        <div class="marquee" aria-hidden="true" [style.left.px]="m.left" [style.top.px]="m.top" [style.width.px]="m.width" [style.height.px]="m.height"></div>
+      }
     </div>
     @if (gap()) {
       <div class="gap-bar" role="group" [attr.aria-label]="t('print.gap.label')" [title]="t('print.gap.hint')">

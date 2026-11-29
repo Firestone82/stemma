@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { Anchor, LegendBox, PrintSettings } from '../../../core/model/types';
+import { Anchor, LegendBox, LineEnd, PrintSettings } from '../../../core/model/types';
 import { NamesStyle, PosterResult } from '../../../core/poster/poster';
 import { CardGap, GAP_WIDEST, gapAt, gapBetween, gapKey } from '../../../core/layout/gaps';
 import { roundedPath } from '../../../core/layout/lines';
-import { addBend, removeBend } from '../../../core/layout/moves';
+import { addBend, endAt, endPoint, removeBend } from '../../../core/layout/moves';
 import { I18n } from '../../../i18n/i18n';
 import { Icon } from '../../../shared/icon/icon';
 
@@ -24,7 +24,7 @@ import { Icon } from '../../../shared/icon/icon';
   templateUrl: './print-preview.html',
   styleUrl: './print-preview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'region', '[attr.aria-label]': "t('print.preview')" },
+  host: { role: 'region', '[attr.aria-label]': "t('print.preview')", '(document:keydown)': 'onKey($event)' },
 })
 export class PrintPreview {
   protected readonly t = inject(I18n).t;
@@ -40,11 +40,12 @@ export class PrintPreview {
   /** The browser did not open that window. */
   readonly popOutFailed = input(false);
   readonly popOut = output<void>();
-  /** A card was clicked: the person's id. */
   /** The menu of the families' names' box was asked for (right click): where. */
   readonly boxMenu = output<{ x: number; y: number }>();
-  /** A card's menu was asked for (right click, or a long press): the person's id, and where. */
-  readonly cardMenu = output<{ personId: string; x: number; y: number }>();
+  /** A card's menu was asked for (right click, or a long press): the person's id, where, and the cards selected with it. */
+  readonly cardMenu = output<CardMenuAsk>();
+  /** A line's menu was asked for (right click): where, and what it can offer (see LineMenuAsk). */
+  readonly lineMenu = output<LineMenuAsk>();
   /** How many cards have been moved by hand. */
   readonly moved = input(0);
   /** All of them back where the layout has them. */
@@ -55,8 +56,10 @@ export class PrintPreview {
   readonly unadd = output<void>();
   /** The lines from parents to children, whole (see PosterResult.lines). */
   readonly lines = input<readonly ChildLine[]>([]);
-  /** A click on a line: every child who hangs on that stretch of it, with the family the line belongs to. */
-  readonly lineCut = output<{ familyId: string; childId: string }[]>();
+  /** The keys of the lines brought into their card elsewhere than the middle of its top, by hand (PrintSettings.lineEnds). */
+  readonly endedKeys = input<readonly string[]>([]);
+  /** A line brought into its card somewhere else: on which side of the card, and how far along it. */
+  readonly lineEnd = output<{ key: string; end: LineEnd }>();
   /** How many lines have been led by hand. */
   readonly bent = input(0);
   /** All of them led by the layout again. */
@@ -67,8 +70,8 @@ export class PrintPreview {
   readonly lineUnbend = output<string>();
   /** A line led by hand: its key and its points, start to end, in the layout's units. */
   readonly lineBend = output<{ key: string; points: { x: number; y: number }[] }>();
-  /** A card dragged to a new place: how far, in the layout's units. */
-  readonly cardMove = output<{ personId: string; dx: number; dy: number; alone: boolean }>();
+  /** Cards dragged (or nudged with the arrow keys) to a new place, together: how far, in the layout's units. */
+  readonly cardsMove = output<{ personIds: string[]; dx: number; dy: number; alone: boolean }>();
   /** The size of a card in the layout's units, for lining a dragged card up with the others. */
   readonly cardUnits = input<{ w: number; h: number } | null>(null);
   /**
@@ -202,11 +205,15 @@ export class PrintPreview {
     this.zoom.set({ k: 1, x: 0, y: 0 });
   }
 
-  /** A card being dragged: where it and the pointer started, and the other cards it can line up with. */
+  /** Cards being dragged (the one under the pointer, and the others selected with it): where they and the pointer started, and the cards they can line up with. */
   private cardDrag: {
     id: number;
+    /** The card under the pointer: it is the one lined up with the others. */
     el: SVGGElement;
-    personId: string;
+    /** Who is moved: the card under the pointer, or every card selected with it. */
+    personIds: string[];
+    /** Every card that goes, with where it was. */
+    els: { el: SVGGElement; at: { x: number; y: number } }[];
     from: DOMPoint;
     at: { x: number; y: number };
     w: number;
@@ -221,25 +228,73 @@ export class PrintPreview {
    * A stretch of a line being dragged across (a level stretch up or down, an upright one sideways): the line's
    * points with that stretch at `seg`, where the pointer and the stretch started, and what it can line up with.
    */
-  private lineDrag: {
+  private lineDrag:
+    | (Stretch & {
+        id: number;
+        key: string;
+        family: string;
+        child: string;
+        from: DOMPoint;
+        inverse: DOMMatrix;
+        unit: number;
+        overlay: SVGPathElement;
+        guide: SVGLineElement;
+        moved: boolean;
+      })
+    | null = null;
+
+  /**
+   * The end of a line being dragged about its card's edge: along the side it comes in on (the stretch into the
+   * card was taken hold of), or round the whole card (the dot at its end was).
+   */
+  private endDrag: {
     id: number;
-    /** The points the line had (its bends among them), as against those put in for the drag: only these may stay in the middle of a straight run. */
-    kept: Set<{ x: number; y: number }>;
     key: string;
     family: string;
     child: string;
-    points: { x: number; y: number }[];
-    seg: number;
-    level: boolean;
-    from: DOMPoint;
-    was: number;
+    points: readonly { x: number; y: number }[];
+    card: { x: number; y: number; w: number; h: number };
+    along: LineEnd['side'] | null;
     inverse: DOMMatrix;
     unit: number;
-    snaps: number[];
     overlay: SVGPathElement;
-    guide: SVGLineElement;
+    end: LineEnd;
     moved: boolean;
   } | null = null;
+
+  /** The cards selected (by a click, Ctrl+click or a box drawn with the right button): moved together, nudged with the arrow keys. */
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  /** The line selected, by its key, and the stretch of it: a point on that stretch and which way the stretch runs. */
+  protected readonly lineSel = signal<{ key: string; at: { x: number; y: number }; level: boolean } | null>(null);
+  /** The box being drawn with the right button, in pixels of the sheet. */
+  protected readonly marquee = signal<{ left: number; top: number; width: number; height: number } | null>(null);
+  /** A press of the right button: it draws a box once it moves; until then it may still be a plain right click. */
+  private boxSelect: { id: number; x: number; y: number; add: boolean; moved: boolean } | null = null;
+  /** The menu asked for while the right button is down (on systems that ask at the press): opened on release, unless a box was drawn. */
+  private pendingMenu: { target: Element | null; x: number; y: number } | null = null;
+  /** A box was just drawn: the menu the browser asks for on release (Windows) is not opened. */
+  private swallowMenu = false;
+  /** Arrow key presses not yet handed on: shown on the page at once, handed on together once the keys rest. */
+  private nudge:
+    | { kind: 'cards'; ids: string[]; dx: number; dy: number; alone: boolean; els: { el: SVGGElement; at: { x: number; y: number } }[] }
+    | (Stretch & { kind: 'line'; key: string; family: string; child: string; v: number; overlay: SVGPathElement })
+    | { kind: 'end'; key: string; family: string; child: string; end: LineEnd; points: readonly { x: number; y: number }[]; card: Box; overlay: SVGPathElement }
+    | null = null;
+  private nudgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The cards selected, by person. */
+  selectedIds(): string[] {
+    return [...this.selected()];
+  }
+
+  /** Lets go of what is selected; false when nothing was. */
+  clearSelection(): boolean {
+    this.flushNudge();
+    const had = this.selected().size > 0 || !!this.lineSel();
+    if (this.selected().size) this.selected.set(new Set());
+    this.lineSel.set(null);
+    return had;
+  }
 
   /**
    * The gap picked by a click in the empty room between two cards (see gapAt): its two people and, on the page
@@ -384,52 +439,65 @@ export class PrintPreview {
   }
 
   protected onPointerDown(event: PointerEvent): void {
-    if (event.button === 0 && (event.target as Element | null)?.closest('.gap-band') && this.startGapDrag(event)) return;
-    const card = event.button === 0 ? (event.target as Element | null)?.closest<SVGGElement>('g[data-person]') : null;
-    const parent = card?.parentNode;
-    if (card && parent instanceof SVGGraphicsElement) {
-      // A card: dragged, it moves; let go where it was, it is a click (onClick).
-      const inverse = parent.getScreenCTM()?.inverse();
-      if (!inverse) return;
-      const place = (g: Element) => {
-        const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(g.getAttribute('transform') ?? '');
-        return { x: Number(m?.[1] ?? 0), y: Number(m?.[2] ?? 0) };
-      };
-      const width = (g: Element) => Number(g.querySelector('rect')?.getAttribute('width')) || (this.cardUnits()?.w ?? 188);
-      event.preventDefault();
-      this.cardDrag = {
-        id: event.pointerId,
-        el: card,
-        personId: card.dataset['person'] ?? '',
-        from: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse),
-        at: place(card),
-        w: width(card),
-        others: [...parent.querySelectorAll<SVGGElement>(':scope > g[data-person]')]
-          .filter((g) => g !== card)
-          .map((g) => ({ id: g.dataset['person'] ?? '', ...place(g), w: width(g) })),
-        guides: null,
-        dx: 0,
-        dy: 0,
-        moved: false,
-      };
+    const target = event.target as Element | null;
+    // A right drag draws a box that selects the cards in it; a right click that does not move opens a menu (onContextMenu).
+    if (event.pointerType === 'mouse' && event.button === 2) {
+      this.swallowMenu = false;
+      this.pendingMenu = null;
+      if (target?.closest('.page-box, .gap-bar')) return;
+      this.boxSelect = { id: event.pointerId, x: event.clientX, y: event.clientY, add: event.ctrlKey || event.metaKey || event.shiftKey, moved: false };
       return;
     }
+    if (event.button !== 0) return;
+    this.flushNudge();
+    if (target?.closest('.gap-band') && this.startGapDrag(event)) return;
+    // The dot at the end of the line selected: dragged round its card, the line comes in there.
+    if (target?.closest('.end-handle') && this.startEndDrag(event, null)) return;
+    const card = target?.closest<SVGGElement>('g[data-person]');
+    // A card: dragged, it moves (with the others selected); let go where it was, it is a click (onClick).
+    if (card && this.startCardDrag(event, card)) return;
     // A line: dragged, the stretch under the pointer goes across; let go where it was, it is a click (onClick).
-    if (event.button === 0 && !(event.target as Element | null)?.closest('.page-box') && this.startLineDrag(event)) return;
-    if (this.zoom().k <= 1 || event.button !== 0) return;
+    if (!target?.closest('.page-box') && this.startLineDrag(event)) return;
+    if (this.zoom().k <= 1) return;
     event.preventDefault();
     this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
   }
 
-  /** Starts dragging the stretch of a line under the pointer; false when there is none. */
-  private startLineDrag(event: PointerEvent): boolean {
-    const page = this.sheet()?.nativeElement;
-    const path = page?.querySelector<SVGPathElement>('path[data-child]');
-    const ctm = path?.getScreenCTM();
-    const parent = path?.parentNode;
-    if (!page || !path || !ctm || !(parent instanceof SVGGElement)) return false;
+  private startCardDrag(event: PointerEvent, card: SVGGElement): boolean {
+    const parent = card.parentNode;
+    if (!(parent instanceof SVGGraphicsElement)) return false;
+    const inverse = parent.getScreenCTM()?.inverse();
+    if (!inverse) return false;
+    const personId = card.dataset['person'] ?? '';
+    const sel = this.selected();
+    const personIds = sel.has(personId) && sel.size > 1 ? [...sel] : [personId];
+    const all = [...parent.querySelectorAll<SVGGElement>(':scope > g[data-person]')];
+    const going = new Set([card, ...all.filter((g) => g.dataset['ghost'] !== '1' && personIds.includes(g.dataset['person'] ?? ''))]);
+    const fallback = this.cardUnits()?.w ?? 188;
+    event.preventDefault();
+    this.cardDrag = {
+      id: event.pointerId,
+      el: card,
+      personIds,
+      els: [...going].map((el) => ({ el, at: placeOf(el) })),
+      from: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse),
+      at: placeOf(card),
+      w: widthOf(card, fallback),
+      others: all.filter((g) => !going.has(g)).map((g) => ({ id: g.dataset['person'] ?? '', ...placeOf(g), w: widthOf(g, fallback) })),
+      guides: null,
+      dx: 0,
+      dy: 0,
+      moved: false,
+    };
+    return true;
+  }
+
+  /** The stretch of a line nearest to a point on the screen, within a few pixels: the line, which stretch, and the point in the layout's units. */
+  private lineHit(clientX: number, clientY: number): { line: ChildLine; seg: number; p: DOMPoint; inverse: DOMMatrix; unit: number } | null {
+    const ctm = this.sheet()?.nativeElement.querySelector<SVGPathElement>('path[data-child]')?.getScreenCTM();
+    if (!ctm) return null;
     const inverse = ctm.inverse();
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse);
+    const p = new DOMPoint(clientX, clientY).matrixTransform(inverse);
     const unit = 1 / Math.hypot(ctm.a, ctm.b);
     const reach = 7 * unit;
     let hit: { line: ChildLine; seg: number; d: number } | null = null;
@@ -439,9 +507,13 @@ export class PrintPreview {
         if (d < reach && (!hit || d < hit.d)) hit = { line, seg: i - 1, d };
       }
     }
-    if (!hit) return false;
-    const points = hit.line.points.map((q) => ({ x: q.x, y: q.y }));
-    let seg = hit.seg;
+    return hit ? { line: hit.line, seg: hit.seg, p, inverse, unit } : null;
+  }
+
+  /** The stretch `seg` of a line made ready to be moved across, with what it can line up with (see Stretch). */
+  private prepareStretch(line: ChildLine, at: number): Stretch {
+    const points = line.points.map((q) => ({ x: q.x, y: q.y }));
+    let seg = at;
     const a = points[seg];
     const b = points[seg + 1];
     const level = Math.abs(a.y - b.y) < 0.01;
@@ -473,70 +545,93 @@ export class PrintPreview {
     // What the stretch can line up with: the same stretches of other lines, the edges and middles of the cards
     // (kept clear of by the layout's margin), the line's own two ends.
     const snaps: number[] = [];
-    for (const line of this.lines()) {
-      if (line === hit.line) continue;
-      for (let i = 1; i < line.points.length; i++) {
-        const u = line.points[i - 1];
-        const v = line.points[i];
+    for (const other of this.lines()) {
+      if (other === line) continue;
+      for (let i = 1; i < other.points.length; i++) {
+        const u = other.points[i - 1];
+        const v = other.points[i];
         if (level && Math.abs(u.y - v.y) < 0.01) snaps.push(u.y);
         if (!level && Math.abs(u.x - v.x) < 0.01) snaps.push(u.x);
       }
     }
     const margin = 6;
-    for (const g of parent.querySelectorAll<SVGGElement>(':scope > g[data-person]')) {
-      const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(g.getAttribute('transform') ?? '');
-      const rect = g.querySelector('rect');
-      if (!m || !rect) continue;
-      const x = Number(m[1]);
-      const y = Number(m[2]);
-      const w = Number(rect.getAttribute('width')) || 0;
-      const h = Number(rect.getAttribute('height')) || 0;
-      if (level) snaps.push(y - margin, y + h + margin, y + h / 2);
-      else snaps.push(x - margin, x + w + margin, x + w / 2);
+    for (const c of this.pageCards()?.cards ?? []) {
+      if (level) snaps.push(c.y - margin, c.y + c.h + margin, c.y + c.h / 2);
+      else snaps.push(c.x - margin, c.x + c.w + margin, c.x + c.w / 2);
     }
-    const ends = [hit.line.points[0], hit.line.points[hit.line.points.length - 1]];
-    for (const e of ends) snaps.push(level ? e.y : e.x);
+    for (const e of [line.points[0], line.points[line.points.length - 1]]) snaps.push(level ? e.y : e.x);
+    return {
+      kept: new Set(points.filter((q) => line.points.some((o) => o.x === q.x && o.y === q.y))),
+      points,
+      seg,
+      level,
+      was: level ? points[seg].y : points[seg].x,
+      snaps,
+    };
+  }
+
+  /** Starts dragging the stretch of a line under the pointer (or, the stretch into the card, where the line comes in); false when there is none. */
+  private startLineDrag(event: PointerEvent): boolean {
+    const hit = this.lineHit(event.clientX, event.clientY);
+    if (!hit) return false;
+    // The stretch into the card: dragged along the card's edge, the line comes into it there.
+    if (hit.seg === hit.line.points.length - 2 && this.startEndDrag(event, hit)) return true;
+    const stretch = this.prepareStretch(hit.line, hit.seg);
     event.preventDefault();
-    const ns = 'http://www.w3.org/2000/svg';
-    const overlay = document.createElementNS(ns, 'path');
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    this.lineDrag = {
+      ...stretch,
+      id: event.pointerId,
+      key: keyOf(hit.line),
+      family: hit.line.familyId,
+      child: hit.line.childId,
+      from: hit.p,
+      inverse: hit.inverse,
+      unit: hit.unit,
+      overlay: this.overlayPath(hit.unit),
+      guide: this.guideLine(hit.unit),
+      moved: false,
+    };
+    return true;
+  }
+
+  /** The line being changed, drawn over the page while it is (the line itself faded). */
+  private overlayPath(unit: number): SVGPathElement {
+    const overlay = document.createElementNS(SVG_NS, 'path');
     overlay.setAttribute('fill', 'none');
     overlay.setAttribute('stroke', '#d2452f');
     overlay.setAttribute('stroke-width', String(2 * unit));
     overlay.setAttribute('stroke-linecap', 'round');
     overlay.setAttribute('pointer-events', 'none');
-    const guide = document.createElementNS(ns, 'line');
+    return overlay;
+  }
+
+  private guideLine(unit: number): SVGLineElement {
+    const guide = document.createElementNS(SVG_NS, 'line');
     guide.setAttribute('class', 'line-guide');
     guide.setAttribute('stroke', '#d2452f');
     guide.setAttribute('stroke-width', String(1 * unit));
     guide.setAttribute('stroke-dasharray', `${5 * unit} ${4 * unit}`);
     guide.setAttribute('pointer-events', 'none');
     guide.style.display = 'none';
-    (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    this.lineDrag = {
-      id: event.pointerId,
-      kept: new Set(points.filter((q) => hit!.line.points.some((o) => o.x === q.x && o.y === q.y))),
-      key: hit.line.key ?? `${hit.line.familyId}|${hit.line.childId}`,
-      family: hit.line.familyId,
-      child: hit.line.childId,
-      points,
-      seg,
-      level,
-      from: p,
-      was: level ? points[seg].y : points[seg].x,
-      inverse,
-      unit,
-      snaps,
-      overlay,
-      guide,
-      moved: false,
-    };
-    return true;
+    return guide;
+  }
+
+  /** The overlay put on the page, over the cards, and the line it stands for faded (or, `on` false, shown again and the overlay taken off). */
+  private showOverlay(overlay: SVGElement, family: string, child: string, on: boolean): void {
+    const page = this.sheet()?.nativeElement;
+    const group = page?.querySelector('g[data-person]')?.parentNode ?? page?.querySelector('path[data-child]')?.parentNode;
+    if (on) group?.appendChild(overlay);
+    else overlay.remove();
+    for (const path of page?.querySelectorAll<SVGPathElement>(`path[data-family="${family}"][data-child="${child}"]`) ?? [])
+      path.style.opacity = on ? '0.2' : '';
+    page?.querySelector<SVGGElement>('g.line-pick')?.style.setProperty('display', on ? 'none' : '');
   }
 
   /**
    * The stretch follows the pointer across: pulled onto a stretch of another line, a card's edge (kept clear
    * of by the margin) or middle, or the line's own end when it comes near; otherwise in steps of four units.
-   * With Alt held it goes exactly where it is put.
+   * With Alt held it goes exactly where it is put, the guide still showing what it is near.
    */
   private dragLine(event: PointerEvent): void {
     const d = this.lineDrag!;
@@ -545,33 +640,26 @@ export class PrintPreview {
     if (!d.moved && Math.abs(delta) < 3 * d.unit) return;
     if (!d.moved) {
       d.moved = true;
-      const page = this.sheet()?.nativeElement;
-      const parent = page?.querySelector('path[data-child]')?.parentNode;
-      parent?.appendChild(d.overlay);
-      parent?.appendChild(d.guide);
-      for (const path of page?.querySelectorAll<SVGPathElement>(`path[data-family="${d.family}"][data-child="${d.child}"]`) ?? []) path.style.opacity = '0.2';
+      this.showOverlay(d.overlay, d.family, d.child, true);
+      d.overlay.parentNode?.appendChild(d.guide);
     }
     let v = d.was + delta;
-    let snapped: number | undefined;
-    if (!event.altKey) {
-      const near = d.snaps.reduce<number | undefined>(
-        (best, s) => (Math.abs(s - v) < 6 * d.unit && (best === undefined || Math.abs(s - v) < Math.abs(best - v)) ? s : best),
-        undefined,
-      );
-      if (near !== undefined) v = snapped = near;
-      else v = Math.round(v / 4) * 4;
-    }
+    const near = d.snaps.reduce<number | undefined>(
+      (best, s) => (Math.abs(s - v) < 6 * d.unit && (best === undefined || Math.abs(s - v) < Math.abs(best - v)) ? s : best),
+      undefined,
+    );
+    if (!event.altKey) v = near ?? Math.round(v / 4) * 4;
     const a = d.points[d.seg];
     const b = d.points[d.seg + 1];
     if (d.level) a.y = b.y = v;
     else a.x = b.x = v;
     d.overlay.setAttribute('d', roundedPath(d.points, 6));
-    if (snapped === undefined) d.guide.style.display = 'none';
+    if (near === undefined) d.guide.style.display = 'none';
     else {
       d.guide.style.display = '';
       const span = 400;
       const mid = d.level ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
-      const [x1, y1, x2, y2] = d.level ? [mid - span, v, mid + span, v] : [v, mid - span, v, mid + span];
+      const [x1, y1, x2, y2] = d.level ? [mid - span, near, mid + span, near] : [near, mid - span, near, mid + span];
       d.guide.setAttribute('x1', String(x1));
       d.guide.setAttribute('y1', String(y1));
       d.guide.setAttribute('x2', String(x2));
@@ -583,17 +671,91 @@ export class PrintPreview {
   private dropLine(): void {
     const d = this.lineDrag!;
     this.lineDrag = null;
-    d.overlay.remove();
     d.guide.remove();
     if (!d.moved) return;
+    this.showOverlay(d.overlay, d.family, d.child, false);
     this.draggedAt = performance.now();
+    const a = d.points[d.seg];
+    const b = d.points[d.seg + 1];
+    this.lineSel.set({ key: d.key, at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, level: d.level });
     this.lineBend.emit({ key: d.key, points: tidied(d.points, d.kept) });
   }
 
+  /** The card of a line's child, where the line ends on it (a child may stand twice on the page). */
+  private childCard(childId: string, end: { x: number; y: number }): Box | undefined {
+    const cards = (this.pageCards()?.cards ?? []).filter((c) => c.personId === childId);
+    const on = cards.find((c) => end.x > c.x - 0.6 && end.x < c.x + c.w + 0.6 && end.y > c.y - 0.6 && end.y < c.y + c.h + 0.6);
+    return on ?? cards.sort((p, q) => Math.hypot(p.x + p.w / 2 - end.x, p.y - end.y) - Math.hypot(q.x + q.w / 2 - end.x, q.y - end.y))[0];
+  }
+
   /**
-   * The card follows the pointer, pulled into line with a card it is nearly level with or nearly under, and next
-   * to a card in its row, to the gap the layout keeps between those two (partners, brothers and sisters,
-   * families); with Alt held it goes exactly where it is put.
+   * Starts dragging where a line comes into its card: along the side it comes in on (`hit`, the stretch into the
+   * card taken hold of), or anywhere round the card (no `hit`: the dot at the end of the line selected).
+   */
+  private startEndDrag(event: PointerEvent, hit: { line: ChildLine; inverse: DOMMatrix; unit: number } | null): boolean {
+    const sel = this.lineSel();
+    const line = hit?.line ?? this.lines().find((l) => keyOf(l) === sel?.key);
+    const group = this.pageCards()?.group;
+    const ctm = group?.getScreenCTM();
+    if (!line || !ctm) return false;
+    const end = line.points[line.points.length - 1];
+    const card = this.childCard(line.childId, end);
+    if (!card) return false;
+    const unit = hit?.unit ?? 1 / Math.hypot(ctm.a, ctm.b);
+    const now = endAt(card, end);
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    this.endDrag = {
+      id: event.pointerId,
+      key: keyOf(line),
+      family: line.familyId,
+      child: line.childId,
+      points: line.points,
+      card,
+      along: hit ? now.side : null,
+      inverse: hit?.inverse ?? ctm.inverse(),
+      unit,
+      overlay: this.overlayPath(unit),
+      end: now,
+      moved: false,
+    };
+    return true;
+  }
+
+  /** Where the line comes in follows the pointer round the card: pulled to the middle and the quarters of a side (not with Alt held). */
+  private dragEnd(event: PointerEvent): void {
+    const d = this.endDrag!;
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(d.inverse);
+    const was = endPoint(d.card, d.end);
+    if (!d.moved && Math.hypot(p.x - was.x, p.y - was.y) < 3 * d.unit && d.along === null) return;
+    if (!d.moved) {
+      const from = d.points[d.points.length - 1];
+      if (d.along && Math.abs((d.along === 'top' || d.along === 'bottom' ? p.x - from.x : p.y - from.y) / d.unit) < 3) return;
+      d.moved = true;
+      this.showOverlay(d.overlay, d.family, d.child, true);
+    }
+    const e: LineEnd = d.along
+      ? { side: d.along, at: d.along === 'top' || d.along === 'bottom' ? (p.x - d.card.x) / d.card.w : (p.y - d.card.y) / d.card.h }
+      : endAt(d.card, p);
+    e.at = snapShare(e.at, (d.along === 'left' || d.along === 'right' || e.side === 'left' || e.side === 'right' ? d.card.h : d.card.w) / d.unit, event.altKey);
+    d.end = e;
+    d.overlay.setAttribute('d', roundedPath(into(d.points, endPoint(d.card, e), e.side), 6));
+  }
+
+  private dropEnd(): void {
+    const d = this.endDrag!;
+    this.endDrag = null;
+    if (!d.moved) return;
+    this.showOverlay(d.overlay, d.family, d.child, false);
+    this.draggedAt = performance.now();
+    this.lineEnd.emit({ key: d.key, end: d.end });
+  }
+
+  /**
+   * The cards follow the pointer, the one under it pulled into line with a card it is nearly level with or nearly
+   * under, and next to a card in its row, to the gap the layout keeps between those two (partners, brothers and
+   * sisters, families); with Alt held they go exactly where they are put, the guides still showing what is near.
    */
   private dragCard(event: PointerEvent): void {
     const c = this.cardDrag;
@@ -610,82 +772,132 @@ export class PrintPreview {
       c.moved = true;
       c.el.setPointerCapture?.(event.pointerId);
       (event.currentTarget as Element).setPointerCapture(event.pointerId);
-      parent.appendChild(c.el);
+      for (const { el } of c.els) parent.appendChild(el);
+      // What is dragged is what is selected.
+      if (!this.selected().has(c.el.dataset['person'] ?? '')) this.selected.set(new Set(c.personIds));
+      this.lineSel.set(null);
     }
     c.guides?.remove();
     c.guides = null;
-    if (!event.altKey) {
-      const x = c.at.x + dx;
-      const y = c.at.y + dy;
-      const reach = size.h * 0.14;
-      type Other = (typeof c.others)[number];
-      const nearest = (of: (o: Other) => number, to: number, far: (o: Other) => number, here: number) =>
-        c.others
-          .filter((o) => Math.abs(of(o) - to) < reach)
-          .sort((a, b) => Math.abs(of(a) - to) - Math.abs(of(b) - to) || Math.abs(far(a) - here) - Math.abs(far(b) - here))[0];
-      let column: Other | undefined = nearest(
-        (o) => o.x,
-        x,
-        (o) => o.y,
-        y,
-      );
-      const row = nearest(
-        (o) => o.y,
-        y,
-        (o) => o.x,
-        x,
-      );
-      if (row) dy = row.y - c.at.y;
-      // Next to a card in its row: the gap the layout keeps between the two, whichever side it is on.
-      const gapFor = this.gapFor();
-      const ny = c.at.y + dy;
-      let gap: { x: number; from: number; to: number } | undefined;
-      if (gapFor) {
-        let best = size.h * 0.3;
-        for (const o of c.others) {
-          if (Math.abs(o.y - ny) > 0.5) continue;
-          const want = gapFor(c.personId, o.id);
-          for (const to of [o.x + o.w + want, o.x - want - c.w]) {
-            const off = Math.abs(to - x);
-            if (off < best) {
-              best = off;
-              gap = { x: to, from: to > o.x ? o.x + o.w : to + c.w, to: to > o.x ? to : o.x };
-            }
+    const free = event.altKey;
+    const x = c.at.x + dx;
+    const y = c.at.y + dy;
+    const reach = size.h * 0.14;
+    type Other = (typeof c.others)[number];
+    const nearest = (of: (o: Other) => number, to: number, far: (o: Other) => number, here: number) =>
+      c.others
+        .filter((o) => Math.abs(of(o) - to) < reach)
+        .sort((a, b) => Math.abs(of(a) - to) - Math.abs(of(b) - to) || Math.abs(far(a) - here) - Math.abs(far(b) - here))[0];
+    let column: Other | undefined = nearest(
+      (o) => o.x,
+      x,
+      (o) => o.y,
+      y,
+    );
+    const row = nearest(
+      (o) => o.y,
+      y,
+      (o) => o.x,
+      x,
+    );
+    // Where it would stand in line with its row.
+    const ny = row ? row.y : y;
+    // Next to a card in its row: the gap the layout keeps between the two, whichever side it is on.
+    const gapFor = this.gapFor();
+    let gap: { x: number; from: number; to: number } | undefined;
+    if (gapFor) {
+      let best = size.h * 0.3;
+      for (const o of c.others) {
+        if (Math.abs(o.y - ny) > 0.5) continue;
+        const want = gapFor(c.el.dataset['person'] ?? '', o.id);
+        for (const to of [o.x + o.w + want, o.x - want - c.w]) {
+          const off = Math.abs(to - x);
+          if (off < best) {
+            best = off;
+            gap = { x: to, from: to > o.x ? o.x + o.w : to + c.w, to: to > o.x ? to : o.x };
           }
         }
       }
-      // The nearer of the two pulls: a card under another, or the gap beside one.
-      if (gap && (!column || Math.abs(gap.x - x) <= Math.abs(column.x - x))) column = undefined;
-      else gap = undefined;
+    }
+    // The nearer of the two pulls: a card under another, or the gap beside one.
+    if (gap && (!column || Math.abs(gap.x - x) <= Math.abs(column.x - x))) column = undefined;
+    else gap = undefined;
+    if (!free) {
+      if (row) dy = row.y - c.at.y;
       if (column) dx = column.x - c.at.x;
       if (gap) dx = gap.x - c.at.x;
-      if (column || row || gap) {
-        const ns = 'http://www.w3.org/2000/svg';
-        const g = document.createElementNS(ns, 'g');
-        g.setAttribute('class', 'move-guides');
-        const line = (x1: number, y1: number, x2: number, y2: number) => {
-          const l = document.createElementNS(ns, 'line');
-          for (const [k, v] of Object.entries({ x1, y1, x2, y2 })) l.setAttribute(k, String(v));
-          g.appendChild(l);
-        };
-        const nx = c.at.x + dx;
-        // Down the middle of the two cards in a column, across the middle of the two in a row.
-        if (column) line(nx + c.w / 2, Math.min(ny, column.y) - size.h * 0.3, nx + c.w / 2, Math.max(ny, column.y) + size.h * 1.3);
-        if (row && !gap) line(Math.min(nx, row.x) - size.h * 0.3, ny + size.h / 2, Math.max(nx + c.w, row.x + row.w) + size.h * 0.3, ny + size.h / 2);
-        // The gap, measured: a line across it with a tick at either end.
-        if (gap) {
-          const t = size.h * 0.12;
-          line(gap.from, ny + size.h / 2, gap.to, ny + size.h / 2);
-          line(gap.from, ny + size.h / 2 - t, gap.from, ny + size.h / 2 + t);
-          line(gap.to, ny + size.h / 2 - t, gap.to, ny + size.h / 2 + t);
-        }
-        parent.appendChild(g);
-        c.guides = g;
+    }
+    if (column || row || gap) {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('class', 'move-guides');
+      const line = (x1: number, y1: number, x2: number, y2: number) => {
+        const l = document.createElementNS(SVG_NS, 'line');
+        for (const [k, v] of Object.entries({ x1, y1, x2, y2 })) l.setAttribute(k, String(v));
+        g.appendChild(l);
+      };
+      // Where the card would be pulled to: the guides show that, whether it goes there (no Alt) or not.
+      const gx = column ? column.x : gap ? gap.x : c.at.x + dx;
+      // Down the middle of the two cards in a column, across the middle of the two in a row.
+      if (column) line(gx + c.w / 2, Math.min(ny, column.y) - size.h * 0.3, gx + c.w / 2, Math.max(ny, column.y) + size.h * 1.3);
+      if (row && !gap) line(Math.min(gx, row.x) - size.h * 0.3, ny + size.h / 2, Math.max(gx + c.w, row.x + row.w) + size.h * 0.3, ny + size.h / 2);
+      // The gap, measured: a line across it with a tick at either end.
+      if (gap) {
+        const t = size.h * 0.12;
+        line(gap.from, ny + size.h / 2, gap.to, ny + size.h / 2);
+        line(gap.from, ny + size.h / 2 - t, gap.from, ny + size.h / 2 + t);
+        line(gap.to, ny + size.h / 2 - t, gap.to, ny + size.h / 2 + t);
       }
+      parent.appendChild(g);
+      c.guides = g;
     }
     c.dx = dx;
     c.dy = dy;
-    c.el.setAttribute('transform', `translate(${c.at.x + dx},${c.at.y + dy})`);
+    for (const { el, at } of c.els) el.setAttribute('transform', `translate(${at.x + dx},${at.y + dy})`);
+  }
+
+  /** The box drawn with the right button follows the pointer, once it has moved a little. */
+  private dragBoxSelect(event: PointerEvent): void {
+    const b = this.boxSelect!;
+    const sheet = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!b.moved && Math.hypot(event.clientX - b.x, event.clientY - b.y) < 4) return;
+    if (!b.moved) {
+      b.moved = true;
+      (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    }
+    this.marquee.set({
+      left: Math.min(b.x, event.clientX) - sheet.left,
+      top: Math.min(b.y, event.clientY) - sheet.top,
+      width: Math.abs(event.clientX - b.x),
+      height: Math.abs(event.clientY - b.y),
+    });
+  }
+
+  /** The box drawn let go of: the cards it touches are selected (added to those selected, with Ctrl or Shift held). Not moved, it was a right click. */
+  private dropBoxSelect(event: PointerEvent): void {
+    const b = this.boxSelect!;
+    this.boxSelect = null;
+    const menu = this.pendingMenu;
+    this.pendingMenu = null;
+    this.marquee.set(null);
+    if (!b.moved) {
+      // Only a right click: the menu it asked for at the press opens now.
+      if (menu && event.type === 'pointerup') this.contextAt(menu.target, menu.x, menu.y);
+      return;
+    }
+    this.swallowMenu = true;
+    setTimeout(() => (this.swallowMenu = false), 300);
+    if (event.type !== 'pointerup') return;
+    const [x0, x1] = [Math.min(b.x, event.clientX), Math.max(b.x, event.clientX)];
+    const [y0, y1] = [Math.min(b.y, event.clientY), Math.max(b.y, event.clientY)];
+    const picked = new Set(b.add ? this.selected() : []);
+    for (const g of this.sheet()?.nativeElement.querySelectorAll<SVGGElement>('g[data-person]') ?? []) {
+      if (g.dataset['ghost'] === '1') continue;
+      const r = g.getBoundingClientRect();
+      if (r.right >= x0 && r.left <= x1 && r.bottom >= y0 && r.top <= y1) picked.add(g.dataset['person'] ?? '');
+    }
+    picked.delete('');
+    this.selected.set(picked);
+    this.lineSel.set(null);
   }
 
   /**
@@ -703,12 +915,12 @@ export class PrintPreview {
     return nearest < reach ? far.filter((f) => f.d <= nearest + 0.75).map((f) => f.l) : [];
   }
 
-  /** The lines that would be cut by a click where the pointer is, marked on the page. */
+  /** The lines under the pointer, marked on the page: a click selects one, a right click offers what can be done with it. */
   private marked = '';
   private markLines(event: PointerEvent): void {
     const page = this.sheet()?.nativeElement;
     if (!page) return;
-    const on = !!(event.target as Element | null)?.closest('[data-person], .page-box, .gap-band');
+    const on = !!(event.target as Element | null)?.closest('[data-person], .page-box, .gap-band, .end-handle');
     const hits = on ? [] : this.linesAt(event.clientX, event.clientY);
     const key = hits.map((h) => `${h.familyId} ${h.childId}`).join('|');
     if (key === this.marked) return;
@@ -720,6 +932,10 @@ export class PrintPreview {
   }
 
   protected onPointerMove(event: PointerEvent): void {
+    if (this.boxSelect?.id === event.pointerId) {
+      this.dragBoxSelect(event);
+      return;
+    }
     if (this.gapDrag?.id === event.pointerId) {
       this.dragGap(event);
       return;
@@ -730,6 +946,10 @@ export class PrintPreview {
     }
     if (this.lineDrag?.id === event.pointerId) {
       this.dragLine(event);
+      return;
+    }
+    if (this.endDrag?.id === event.pointerId) {
+      this.dragEnd(event);
       return;
     }
     const d = this.drag;
@@ -750,6 +970,10 @@ export class PrintPreview {
   }
 
   protected onPointerUp(event: PointerEvent): void {
+    if (this.boxSelect?.id === event.pointerId) {
+      this.dropBoxSelect(event);
+      return;
+    }
     if (this.gapDrag?.id === event.pointerId) {
       this.dropGap();
       return;
@@ -759,12 +983,16 @@ export class PrintPreview {
       this.cardDrag = null;
       c.guides?.remove();
       if (c.moved) this.draggedAt = performance.now();
-      // With Ctrl (or Cmd) held, the card goes alone: what hangs under it stays.
-      if (c.moved && c.personId) this.cardMove.emit({ personId: c.personId, dx: c.dx, dy: c.dy, alone: event.ctrlKey || event.metaKey });
+      // With Ctrl (or Cmd) held, the cards go alone: what hangs under them stays.
+      if (c.moved && c.personIds.length) this.cardsMove.emit({ personIds: c.personIds, dx: c.dx, dy: c.dy, alone: event.ctrlKey || event.metaKey });
       return;
     }
     if (this.lineDrag?.id === event.pointerId) {
       this.dropLine();
+      return;
+    }
+    if (this.endDrag?.id === event.pointerId) {
+      this.dropEnd();
       return;
     }
     if (this.drag?.id !== event.pointerId) return;
@@ -970,59 +1198,122 @@ export class PrintPreview {
     return this.sheet()?.nativeElement.parentElement?.parentElement?.getBoundingClientRect();
   }
 
-  /** Which card a click landed on, if any. */
+  /**
+   * A click selects: a card (with Ctrl, Cmd or Shift held, it is added to the cards selected, or taken out of
+   * them), or the stretch of a line under the pointer. Anywhere else, nothing is selected any more. A click never
+   * leaves anyone out: that is in the menus (a right click).
+   */
   protected onClick(event: Event): void {
     if (performance.now() - this.draggedAt < 350) return;
-    const card = (event.target as Element | null)?.closest<SVGGElement>('[data-person]');
-    const id = card?.dataset['person'];
     if (!(event instanceof MouseEvent)) return;
-    // A card's menu: leaving the person out, putting a moved card back.
+    const target = event.target as Element | null;
+    const id = target?.closest<SVGGElement>('[data-person]')?.dataset['person'];
     if (id) {
-      this.cardMenu.emit({ personId: id, x: event.clientX, y: event.clientY });
+      const sel = new Set(this.selected());
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        if (sel.has(id)) sel.delete(id);
+        else sel.add(id);
+      } else {
+        sel.clear();
+        sel.add(id);
+      }
+      this.selected.set(sel);
+      this.lineSel.set(null);
       return;
     }
-    // A line: what hangs on it goes.
-    if ((event.target as Element | null)?.closest('.page-box, .gap-band')) return;
-    const hits = this.linesAt(event.clientX, event.clientY);
-    if (hits.length) {
-      this.lineCut.emit(hits.map((h) => ({ familyId: h.familyId, childId: h.childId })));
+    if (target?.closest('.page-box, .gap-band, .end-handle')) return;
+    const hit = this.lineHit(event.clientX, event.clientY);
+    if (hit) {
+      this.selectStretch(hit.line, hit.seg, hit.p);
       return;
     }
-    // Anywhere else: the gap picked (with a right click) is let go of.
+    // Anywhere else: nothing selected, and the gap picked (with a right click) let go of.
+    this.clearSelection();
     this.closeGap();
   }
 
-  /** The menu of the card the pointer is on. */
+  /** A stretch of a line selected: the line, and where on it (the point nearest to `p` on the stretch). */
+  private selectStretch(line: ChildLine, seg: number, p: { x: number; y: number }): void {
+    const a = line.points[seg];
+    const b = line.points[seg + 1];
+    const level = Math.abs(a.y - b.y) < 0.01;
+    const clamp = (v: number, u: number, w: number) => Math.min(Math.max(u, w), Math.max(Math.min(u, w), v));
+    const at = level ? { x: clamp(p.x, a.x, b.x), y: a.y } : { x: a.x, y: clamp(p.y, a.y, b.y) };
+    if (this.selected().size) this.selected.set(new Set());
+    this.lineSel.set({ key: keyOf(line), at, level });
+  }
+
+  /** The stretch of the line selected, on the page as it is drawn now: the one nearest to where it was picked, running the same way. */
+  private selectedStretch(): { line: ChildLine; seg: number } | null {
+    const sel = this.lineSel();
+    const line = sel ? this.lines().find((l) => keyOf(l) === sel.key) : undefined;
+    if (!sel || !line) return null;
+    let best: { seg: number; d: number } | null = null;
+    for (let i = 1; i < line.points.length; i++) {
+      const a = line.points[i - 1];
+      const b = line.points[i];
+      const level = Math.abs(a.y - b.y) < 0.01;
+      const d = distanceTo([a, b], sel.at) + (level === sel.level ? 0 : 1000);
+      if (!best || d < best.d) best = { seg: i - 1, d };
+    }
+    return best ? { line, seg: best.seg } : null;
+  }
+
+  /** A right click: the menu of what is under the pointer (onContextMenu). */
   protected onContextMenu(event: MouseEvent): void {
+    // The release of a right drag that drew a box.
+    if (this.swallowMenu || this.marquee()) {
+      event.preventDefault();
+      this.swallowMenu = false;
+      return;
+    }
+    const target = event.target as Element | null;
+    // Asked for at the press (macOS, Linux): it waits to see whether the press becomes a drag.
+    if (this.boxSelect && !target?.closest('.page-box, .gap-bar')) {
+      event.preventDefault();
+      this.pendingMenu = { target, x: event.clientX, y: event.clientY };
+      return;
+    }
+    if (this.contextAt(target, event.clientX, event.clientY)) event.preventDefault();
+  }
+
+  /** The menu of what is at a point on the screen: the names' box, a card, a line; or the gap between two cards picked. False when there is nothing there. */
+  private contextAt(target: Element | null, x: number, y: number): boolean {
+    this.flushNudge();
     // The families' names' box: its own menu.
-    if ((event.target as Element | null)?.closest('.legend-box:not(.title-box)')) {
-      event.preventDefault();
-      this.boxMenu.emit({ x: event.clientX, y: event.clientY });
-      return;
+    if (target?.closest('.legend-box:not(.title-box)')) {
+      this.boxMenu.emit({ x, y });
+      return true;
     }
-    const card = (event.target as Element | null)?.closest<SVGGElement>('[data-person]');
-    const id = card?.dataset['person'];
+    const id = target?.closest<SVGGElement>('[data-person]')?.dataset['person'];
     if (id) {
-      event.preventDefault();
-      this.cardMenu.emit({ personId: id, x: event.clientX, y: event.clientY });
-      return;
+      // The card asked about is selected, with the others selected when it is one of them.
+      if (!this.selected().has(id)) this.selected.set(new Set([id]));
+      this.lineSel.set(null);
+      this.cardMenu.emit({ personId: id, x, y, selected: [...this.selected()] });
+      return true;
     }
-    if ((event.target as Element | null)?.closest('.page-box, .gap-bar')) return;
-    // A bend put on a line by hand: taken off. A line: a bend put on it there. The room between two cards: that gap picked.
-    if (this.bendAt(event.clientX, event.clientY) || this.pickGap(event.clientX, event.clientY)) event.preventDefault();
+    if (target?.closest('.page-box, .gap-bar')) return false;
+    const ask = this.lineAsk(x, y);
+    if (ask) {
+      this.lineMenu.emit(ask);
+      return true;
+    }
+    // The room between two cards: that gap picked.
+    return this.pickGap(x, y);
   }
 
   /**
-   * A right click on a line: the bend of a line led by hand under the pointer taken off, or else a bend put on the
-   * line under the pointer, for it to be led on either side of it. False when there is no line there.
+   * What a right click on a line can offer: who hangs on the stretch there (every line that shares it), the bend of
+   * a line led by hand under the pointer to take off, or else a bend to put on the line there, for it to be led on
+   * either side of it. The line is selected. Null when there is no line there.
    */
-  private bendAt(clientX: number, clientY: number): boolean {
+  private lineAsk(clientX: number, clientY: number): LineMenuAsk | null {
     const ctm = this.sheet()?.nativeElement.querySelector<SVGPathElement>('path[data-child]')?.getScreenCTM();
-    if (!ctm) return false;
+    if (!ctm) return null;
     const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
     const reach = 7 / Math.hypot(ctm.a, ctm.b);
     const bent = new Set(this.bentKeys());
-    const keyOf = (l: ChildLine) => l.key ?? `${l.familyId}|${l.childId}`;
     // A bend of a line led by hand, the nearest within reach.
     let near: { line: ChildLine; i: number; d: number } | null = null;
     for (const line of this.lines()) {
@@ -1032,19 +1323,177 @@ export class PrintPreview {
         if (d < reach * 1.2 && (!near || d < near.d)) near = { line, i, d };
       }
     }
-    if (near) {
-      const left = removeBend(near.line.points, near.i);
-      if (left && left.length > 2) this.lineBend.emit({ key: keyOf(near.line), points: left });
-      else this.lineUnbend.emit(keyOf(near.line));
+    const hits = near ? [near.line] : this.linesAt(clientX, clientY);
+    if (!hits.length) return null;
+    // Of the lines that share the stretch, the one led by hand already, or the first.
+    const line = near?.line ?? hits.find((l) => bent.has(keyOf(l))) ?? hits[0];
+    const key = keyOf(line);
+    const shared = near ? this.linesAt(clientX, clientY) : hits;
+    let seg = 0;
+    for (let i = 1, best = Infinity; i < line.points.length; i++) {
+      const d = distanceTo([line.points[i - 1], line.points[i]], p);
+      if (d < best) [best, seg] = [d, i - 1];
+    }
+    this.selectStretch(line, seg, p);
+    return {
+      x: clientX,
+      y: clientY,
+      key,
+      cuts: (shared.length ? shared : [line]).map((h) => ({ familyId: h.familyId, childId: h.childId })),
+      bendOff: near ? removeBend(near.line.points, near.i) : undefined,
+      bendOn: near ? undefined : addBend(line.points, p)?.points,
+      bent: bent.has(key),
+      ended: this.endedKeys().includes(key),
+    };
+  }
+
+  /**
+   * The arrow keys nudge what is selected: the cards (Shift: further; Ctrl: alone, as when dragged), or the stretch
+   * of the line selected across (up or down a level stretch, sideways an upright one), or along the card's edge
+   * where the stretch is the one into the card. Shown at once, handed on once the keys rest.
+   */
+  protected onKey(event: KeyboardEvent): void {
+    const step = ARROWS[event.key];
+    if (!step || event.defaultPrevented || event.altKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"], dialog, .card-menu, .page-box')) return;
+    if (document.querySelector('dialog[open]')) return;
+    const by = event.shiftKey ? 10 : 2;
+    const [sx, sy] = [step[0] * by, step[1] * by];
+    if (this.selected().size) this.nudgeCards(sx, sy, event.ctrlKey || event.metaKey);
+    else if (!this.lineSel() || !this.nudgeLine(sx, sy)) return;
+    event.preventDefault();
+    if (this.nudgeTimer) clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = setTimeout(() => this.flushNudge(), NUDGE_REST);
+  }
+
+  private nudgeCards(dx: number, dy: number, alone: boolean): void {
+    let n = this.nudge;
+    if (n?.kind !== 'cards') {
+      this.flushNudge();
+      const ids = [...this.selected()];
+      const cards = [...(this.sheet()?.nativeElement.querySelectorAll<SVGGElement>('g[data-person]') ?? [])].filter(
+        (g) => g.dataset['ghost'] !== '1' && ids.includes(g.dataset['person'] ?? ''),
+      );
+      n = this.nudge = { kind: 'cards', ids, dx: 0, dy: 0, alone: false, els: cards.map((el) => ({ el, at: placeOf(el) })) };
+    }
+    n.dx += dx;
+    n.dy += dy;
+    n.alone ||= alone;
+    for (const { el, at } of n.els) el.setAttribute('transform', `translate(${at.x + n.dx},${at.y + n.dy})`);
+  }
+
+  /** The stretch of the line selected nudged; false when the key goes along it (and it is not the one into the card). */
+  private nudgeLine(dx: number, dy: number): boolean {
+    let n = this.nudge;
+    const sel = this.lineSel()!;
+    if (!n || n.kind === 'cards' || n.key !== sel.key) {
+      this.flushNudge();
+      const found = this.selectedStretch();
+      const unit = this.unitOnScreen();
+      if (!found || !unit) return false;
+      const { line, seg } = found;
+      const base = { key: keyOf(line), family: line.familyId, child: line.childId, overlay: this.overlayPath(unit) };
+      const end = line.points[line.points.length - 1];
+      const card = seg === line.points.length - 2 ? this.childCard(line.childId, end) : undefined;
+      n = this.nudge = card
+        ? { ...base, kind: 'end', end: endAt(card, end), points: line.points, card }
+        : { ...this.prepareStretch(line, seg), ...base, kind: 'line', v: 0 };
+    }
+    if (n.kind === 'end') {
+      const along = n.end.side === 'top' || n.end.side === 'bottom';
+      const by = along ? dx : dy;
+      if (!by) return false;
+      n.end = { ...n.end, at: Math.min(1, Math.max(0, n.end.at + by / (along ? n.card.w : n.card.h))) };
+      this.showOverlay(n.overlay, n.family, n.child, true);
+      n.overlay.setAttribute('d', roundedPath(into(n.points, endPoint(n.card, n.end), n.end.side), 6));
       return true;
     }
-    const hits = this.linesAt(clientX, clientY);
-    if (!hits.length) return false;
-    // Of the lines that share the stretch, the one led by hand already, or the first.
-    const line = hits.find((l) => bent.has(keyOf(l))) ?? hits[0];
-    const put = addBend(line.points, p);
-    if (put) this.lineBend.emit({ key: keyOf(line), points: put.points });
+    if (n.kind !== 'line') return false;
+    const by = n.level ? dy : dx;
+    if (!by) return false;
+    n.v += by;
+    const a = n.points[n.seg];
+    const b = n.points[n.seg + 1];
+    if (n.level) a.y = b.y = n.was + n.v;
+    else a.x = b.x = n.was + n.v;
+    this.showOverlay(n.overlay, n.family, n.child, true);
+    n.overlay.setAttribute('d', roundedPath(n.points, 6));
     return true;
+  }
+
+  /** How long one layout unit is on the screen, in pixels; 0 before the page is drawn. */
+  private unitOnScreen(): number {
+    const ctm = this.pageCards()?.group.getScreenCTM();
+    return ctm ? 1 / Math.hypot(ctm.a, ctm.b) : 0;
+  }
+
+  /** The arrow key presses that wait handed on, as one change. */
+  private flushNudge(): void {
+    if (this.nudgeTimer) clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = null;
+    const n = this.nudge;
+    this.nudge = null;
+    if (!n) return;
+    if (n.kind === 'cards') {
+      if (n.dx || n.dy) this.cardsMove.emit({ personIds: n.ids, dx: n.dx, dy: n.dy, alone: n.alone });
+      return;
+    }
+    this.showOverlay(n.overlay, n.family, n.child, false);
+    if (n.kind === 'end') {
+      this.lineEnd.emit({ key: n.key, end: n.end });
+      return;
+    }
+    if (!n.v) return;
+    const a = n.points[n.seg];
+    const b = n.points[n.seg + 1];
+    this.lineSel.set({ key: n.key, at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, level: n.level });
+    this.lineBend.emit({ key: n.key, points: tidied(n.points, n.kept) });
+  }
+
+  /**
+   * What is selected marked on the page (only in the preview): a frame round each card selected, inside the card
+   * so it goes with it when dragged; the line selected drawn over, with a dot where it comes into its card that
+   * can be dragged round the card.
+   */
+  private drawSelection(): void {
+    const page = this.sheet()?.nativeElement;
+    if (!page) return;
+    for (const mark of page.querySelectorAll('.pick-mark, g.line-pick')) mark.remove();
+    const sel = this.selected();
+    for (const g of page.querySelectorAll<SVGGElement>('g[data-person]')) {
+      if (g.dataset['ghost'] === '1' || !sel.has(g.dataset['person'] ?? '')) continue;
+      const rect = g.querySelector('rect');
+      const w = Number(rect?.getAttribute('width')) || 0;
+      const h = Number(rect?.getAttribute('height')) || 0;
+      const mark = document.createElementNS(SVG_NS, 'rect');
+      mark.setAttribute('class', 'pick-mark');
+      for (const [k, v] of Object.entries({ x: -4, y: -4, width: w + 8, height: h + 8, rx: 7 })) mark.setAttribute(k, String(v));
+      g.appendChild(mark);
+    }
+    const found = this.selectedStretch();
+    const group = this.pageCards()?.group;
+    if (!found || !group) return;
+    const { line, seg } = found;
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'line-pick');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', 'line-picked');
+    path.setAttribute('d', roundedPath(line.points, 6));
+    g.appendChild(path);
+    const stretch = document.createElementNS(SVG_NS, 'path');
+    stretch.setAttribute('class', 'stretch-picked');
+    stretch.setAttribute('d', `M${line.points[seg].x},${line.points[seg].y}L${line.points[seg + 1].x},${line.points[seg + 1].y}`);
+    g.appendChild(stretch);
+    const end = line.points[line.points.length - 1];
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('class', 'end-handle');
+    for (const [k, v] of Object.entries({ cx: end.x, cy: end.y, r: 5 })) dot.setAttribute(k, String(v));
+    const title = document.createElementNS(SVG_NS, 'title');
+    title.textContent = this.t('print.connector');
+    dot.appendChild(title);
+    g.appendChild(dot);
+    group.appendChild(g);
   }
 
   /** The bends of the lines led by hand marked on the page (only in the preview): dots a right click takes off. */
@@ -1101,6 +1550,14 @@ export class PrintPreview {
       this.lines();
       this.drawBends();
     });
+    // What is selected, marked on the page drawn now.
+    effect(() => {
+      this.svg();
+      this.lines();
+      this.selected();
+      this.lineSel();
+      untracked(() => this.drawSelection());
+    });
     // Another paper or orientation is another page: back to the whole of it.
     effect(() => {
       this.ratio();
@@ -1111,6 +1568,106 @@ export class PrintPreview {
 
 /** How far the preview zooms in. */
 const MAX_ZOOM = 8;
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** How long the arrow keys rest before what they nudged is handed on, in milliseconds. */
+const NUDGE_REST = 450;
+
+/** Which way each arrow key nudges. */
+const ARROWS: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** Where a card is drawn, in the layout's units (its transform). */
+function placeOf(g: Element): { x: number; y: number } {
+  const m = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(g.getAttribute('transform') ?? '');
+  return { x: Number(m?.[1] ?? 0), y: Number(m?.[2] ?? 0) };
+}
+
+function widthOf(g: Element, fallback: number): number {
+  return Number(g.querySelector('rect')?.getAttribute('width')) || fallback;
+}
+
+/** A line's key, for keeping it as it was led by hand. */
+function keyOf(l: ChildLine): string {
+  return l.key ?? `${l.familyId}|${l.childId}`;
+}
+
+/** A share along a card's side (`length` pixels long on the screen), pulled to its middle or a quarter when within a few pixels of one (not with `free`). */
+export function snapShare(at: number, length: number, free = false): number {
+  const share = Math.min(1, Math.max(0, at));
+  if (free || !length) return share;
+  const mark = Math.round(share * 4) / 4;
+  return Math.abs(mark - share) * length < 6 ? mark : share;
+}
+
+/**
+ * A line drawn into its card at `end` on `side`, for showing where it will come in while that is changed: the
+ * line up to its stretch into the card, then a step to just outside the card there and in. (The page leads it
+ * there properly once it is let go of.)
+ */
+export function into(points: readonly { x: number; y: number }[], end: { x: number; y: number }, side: LineEnd['side']): { x: number; y: number }[] {
+  const stub = 14;
+  const keep = points.slice(0, -1);
+  const q = keep[keep.length - 1] ?? end;
+  const out =
+    side === 'top'
+      ? { x: end.x, y: end.y - stub }
+      : side === 'bottom'
+        ? { x: end.x, y: end.y + stub }
+        : side === 'left'
+          ? { x: end.x - stub, y: end.y }
+          : { x: end.x + stub, y: end.y };
+  const corner = side === 'top' || side === 'bottom' ? { x: q.x, y: out.y } : { x: out.x, y: q.y };
+  return tidied([...keep, corner, out, end], new Set());
+}
+
+/** A box in the layout's units. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * A stretch of a line made ready to be moved across: the line's points (with what it takes put in, see
+ * prepareStretch) with the stretch at `seg`, which way it runs, where it was, what it can line up with, and the
+ * points the line had before (only these may stay in the middle of a straight run).
+ */
+interface Stretch {
+  kept: Set<{ x: number; y: number }>;
+  points: { x: number; y: number }[];
+  seg: number;
+  level: boolean;
+  was: number;
+  snaps: number[];
+}
+
+/** A card's menu asked for: whose, where on the screen, and every card selected with it (the card itself among them). */
+export interface CardMenuAsk {
+  personId: string;
+  x: number;
+  y: number;
+  selected: string[];
+}
+
+/** A line's menu asked for (see PrintPreview.lineAsk). */
+export interface LineMenuAsk {
+  x: number;
+  y: number;
+  /** The line asked about. */
+  key: string;
+  /** Every line on the stretch under the pointer, by who hangs on it: what leaving them out takes away. */
+  cuts: { familyId: string; childId: string }[];
+  /** The bend under the pointer taken off: the line's points then, or null for the line to be led by the layout again. */
+  bendOff?: { x: number; y: number }[] | null;
+  /** A bend put on the line under the pointer: the line's points then. */
+  bendOn?: { x: number; y: number }[];
+  /** The line is led by hand. */
+  bent: boolean;
+  /** The line comes into its card elsewhere than the middle of its top. */
+  ended: boolean;
+}
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 type Which = 'legend' | 'title';

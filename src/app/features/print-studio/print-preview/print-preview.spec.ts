@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { sampleDocument } from '../../../core/model/sample';
 import { DEFAULT_PRINT } from '../../../core/model/types';
 import { NamesStyle, renderPoster } from '../../../core/poster/poster';
-import { BoxesPlaced, PrintPreview, alignBox, anchorOf, distanceTo, movedBox, placedSettings, tidied } from './print-preview';
+import { BoxesPlaced, PrintPreview, alignBox, anchorOf, distanceTo, into, movedBox, placedSettings, snapShare, tidied } from './print-preview';
 
 describe('movedBox', () => {
   const start = { x: 0.1, y: 0.7, w: 0.3, h: 0.2 };
@@ -326,6 +326,95 @@ describe("the families' names snapped into a corner and applied", () => {
       const applied = render({ showFrame, legendFrameClear, ...placedSettings({ legendBox: snapped, legendAnchor }) }).legend!;
       expect(applied.x).toBeCloseTo(snapped.x, 4);
       expect(applied.y).toBeCloseTo(snapped.y, 4);
+    }
+  });
+});
+
+describe('where a line comes into its card, dragged', () => {
+  it('pulls the share along a side to its middle or a quarter within a few pixels, not with Alt', () => {
+    // A side 200 pixels long: 0.51 is 2 pixels from the middle.
+    expect(snapShare(0.51, 200)).toBe(0.5);
+    expect(snapShare(0.6, 200)).toBe(0.6);
+    expect(snapShare(0.51, 200, true)).toBe(0.51);
+    expect(snapShare(1.4, 200)).toBe(1);
+  });
+
+  it('shows the line stepping out to just beside the card and in from that side', () => {
+    const line = [
+      { x: 0, y: 0 },
+      { x: 0, y: 40 },
+      { x: 100, y: 40 },
+      { x: 100, y: 80 },
+    ];
+    const shown = into(line, { x: 60, y: 110 }, 'left');
+    expect(shown.at(-1)).toEqual({ x: 60, y: 110 });
+    expect(shown.at(-2)).toEqual({ x: 46, y: 110 });
+    expect(shown.slice(1).every((p, i) => p.x === shown[i].x || p.y === shown[i].y)).toBe(true);
+  });
+});
+
+describe('selecting on the page', () => {
+  const PAGE =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000"><g class="chart">' +
+    '<path d="M0,0" data-family="F1" data-child="I2"></path>' +
+    '<g class="card" data-person="I1" transform="translate(10,10)"><rect width="188" height="66"></rect></g>' +
+    '<g class="card" data-person="I2" transform="translate(300,10)"><rect width="188" height="66"></rect></g></g></svg>';
+
+  async function preview() {
+    localStorage.clear();
+    localStorage.setItem('stemma.prefs.v1', JSON.stringify({ language: 'en' }));
+    await TestBed.configureTestingModule({ imports: [PrintPreview] }).compileComponents();
+    const fixture = TestBed.createComponent(PrintPreview);
+    const menus: string[] = [];
+    const moves: { personIds: string[]; dx: number; dy: number }[] = [];
+    fixture.componentInstance.cardMenu.subscribe((m) => menus.push(m.personId));
+    fixture.componentInstance.cardsMove.subscribe((m) => moves.push(m));
+    fixture.componentRef.setInput('svg', PAGE);
+    fixture.componentRef.setInput('width', 1500);
+    fixture.componentRef.setInput('height', 1000);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const cardOf = (id: string) => el.querySelector<SVGGElement>(`g[data-person="${id}"]`)!;
+    const click = async (on: Element, init: MouseEventInit = {}) => {
+      on.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+      await fixture.whenStable();
+    };
+    return { fixture, el, cardOf, click, menus, moves };
+  }
+
+  it('selects a card with a click, adds another with Ctrl, and never opens a menu or leaves anyone out', async () => {
+    const { fixture, cardOf, click, menus } = await preview();
+    await click(cardOf('I1'));
+    expect(fixture.componentInstance.selectedIds()).toEqual(['I1']);
+    expect(cardOf('I1').querySelector('.pick-mark')).not.toBeNull();
+    await click(cardOf('I2'), { ctrlKey: true });
+    expect(fixture.componentInstance.selectedIds()).toEqual(['I1', 'I2']);
+    await click(cardOf('I1'), { ctrlKey: true });
+    expect(fixture.componentInstance.selectedIds()).toEqual(['I2']);
+    expect(menus).toEqual([]);
+    expect(fixture.componentInstance.clearSelection()).toBe(true);
+    expect(fixture.componentInstance.selectedIds()).toEqual([]);
+  });
+
+  it('nudges the cards selected with the arrow keys, handed on together once the keys rest', async () => {
+    const { fixture, cardOf, click, moves } = await preview();
+    await click(cardOf('I1'));
+    await click(cardOf('I2'), { shiftKey: true });
+    vi.useFakeTimers();
+    try {
+      const press = (key: string, shiftKey = false) => document.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }));
+      press('ArrowRight');
+      press('ArrowRight', true);
+      press('ArrowUp');
+      // Shown at once, not yet handed on.
+      expect(cardOf('I1').getAttribute('transform')).toBe('translate(22,8)');
+      expect(cardOf('I2').getAttribute('transform')).toBe('translate(312,8)');
+      expect(moves).toEqual([]);
+      vi.advanceTimersByTime(1000);
+      expect(moves).toEqual([{ personIds: ['I1', 'I2'], dx: 12, dy: -2, alone: false }]);
+      fixture.destroy();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

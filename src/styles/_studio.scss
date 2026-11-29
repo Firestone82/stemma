@@ -193,3 +193,47 @@ body.preview-window {
 .studio-set[title]:disabled * {
   cursor: help;
 }
+
+/* What is selected on the print preview's page: a frame round each card, the line drawn over (its stretch picked
+   thicker), the dot where it comes into its card. Drawn into the page's SVG by the preview. */
+stemma-print-preview .sheet {
+  .pick-mark {
+    fill: none;
+    stroke: #3b6fd6;
+    stroke-width: 2.4;
+    stroke-dasharray: 6 3;
+    pointer-events: none;
+  }
+
+  .line-picked,
+  .stretch-picked {
+    fill: none;
+    stroke: #3b6fd6;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .stretch-picked {
+    stroke-width: 4.5;
+    opacity: 1;
+  }
+
+  /* The box drawn with the right button, selecting the cards it touches. */
+  .marquee {
+    position: absolute;
+    z-index: 3;
+    border: 1px dashed #3b6fd6;
+    background: rgb(59 111 214 / 0.1);
+    pointer-events: none;
+  }
+
+  .end-handle {
+    fill: #fff;
+    stroke: #3b6fd6;
+    stroke-width: 2;
+    cursor: move;
+  }
+}
