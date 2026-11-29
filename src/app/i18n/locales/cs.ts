@@ -800,7 +800,8 @@ export const cs: Catalogue = {
   'print.memberAdd': 'Přidat osobu',
   'print.members': 'Přidaní lidé',
   'print.memberRemove': 'Odebrat osobu {name} z tisku',
-  'print.wholeFamilyHint': 'Nikdo není uprostřed, tiskne se tedy rodina vybraná v části Uprostřed (všechny, když žádná není vybraná), bez lidí skrytých z tisku. Vypněte Celou rodinu, chcete-li tisknout kolem jedné osoby.',
+  'print.wholeFamilyHint':
+    'Nikdo není uprostřed, tiskne se tedy rodina vybraná v části Uprostřed (všechny, když žádná není vybraná), bez lidí skrytých z tisku. Vypněte Celou rodinu, chcete-li tisknout kolem jedné osoby.',
   'print.wholeFamilyName': 'celá rodina',
   'print.saveHintWhole': 'Ctrl+S uloží nastavení pro celou rodinu i do souboru; když znovu vyberete celou rodinu, vrátí se.',
   'print.nobody': 'Nikdo',

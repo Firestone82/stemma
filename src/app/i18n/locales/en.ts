@@ -777,7 +777,8 @@ export const en = {
   'print.memberAdd': 'Add a person',
   'print.members': 'People added',
   'print.memberRemove': 'Take {name} off the print',
-  'print.wholeFamilyHint': 'Nobody is in the middle, so the families chosen under In the middle are printed (all of them when none is chosen), without those hidden from prints. Switch Whole family off to print around one person.',
+  'print.wholeFamilyHint':
+    'Nobody is in the middle, so the families chosen under In the middle are printed (all of them when none is chosen), without those hidden from prints. Switch Whole family off to print around one person.',
   'print.wholeFamilyName': 'the whole family',
   'print.saveHintWhole': 'Ctrl+S saves these settings for the whole family, in the file; choosing the whole family again brings them back.',
   'print.nobody': 'Nobody',

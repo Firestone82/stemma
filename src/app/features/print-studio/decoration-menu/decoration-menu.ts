@@ -81,7 +81,11 @@ export class DecorationMenu {
 
   protected remove(): void {
     const index = this.open()?.index;
-    this.keep(this.items().filter((_, i) => i !== index).map(toPlace));
+    this.keep(
+      this.items()
+        .filter((_, i) => i !== index)
+        .map(toPlace),
+    );
   }
 
   /** The page places the ornaments by itself again. */
