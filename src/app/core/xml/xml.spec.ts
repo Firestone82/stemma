@@ -223,6 +223,13 @@ describe('XML format', () => {
       expect(serializeTree(read.doc)).not.toMatch(/legendTop/);
     });
 
+    it('keeps who a saved print leaves out', () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.savedPrints = [{ ...DEFAULT_PRINT, centerId: 'I1', omitted: ['I3', 'I7'] }];
+      expect(serializeTree(doc)).toContain('omitted="I3 I7"');
+      expect(roundTrip(doc).savedPrints?.[0].omitted).toEqual(['I3', 'I7']);
+    });
+
     it('round-trips what is arranged by hand in a print: moved cards, the title, the options', () => {
       const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
       doc.print = {

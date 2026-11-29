@@ -194,6 +194,7 @@ const KNOWN = {
       'lineBends',
       'gaps',
       'added',
+      'omitted',
       'flipped',
       'ancestors',
       'descendants',
@@ -525,6 +526,8 @@ class Reader {
     // "I12 I13 I40": people brought onto the print by hand.
     const added = [...new Set((el.getAttribute('added') ?? '').split(/\s+/).filter(Boolean))];
     if (added.length) print.added = added;
+    const omitted = [...new Set((el.getAttribute('omitted') ?? '').split(/\s+/).filter(Boolean))];
+    if (omitted.length) print.omitted = omitted;
     const flipped = [...new Set((el.getAttribute('flipped') ?? '').split(/\s+/).filter(Boolean))];
     if (flipped.length) print.flipped = flipped;
     const box = parseLegendBox(el.getAttribute('legendBox'));
