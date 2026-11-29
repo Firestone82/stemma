@@ -159,8 +159,10 @@ export class DecorationBoxes {
     let item: DecorationBox;
     if (d.what === 'move') {
       // Kept on the page; Alt held: wherever the pointer puts it, not onto the border.
-      const x = Math.min(1 - s.w, Math.max(0, s.x + dx));
-      const y = Math.min(1 - s.h, Math.max(0, s.y + dy));
+      // Inside the border: nothing reaches past the frame onto the edge of the paper.
+      const b = this.border() ?? { x: 0, y: 0, w: 1, h: 1 };
+      const x = Math.min(b.x + b.w - s.w, Math.max(b.x, s.x + dx));
+      const y = Math.min(b.y + b.h - s.h, Math.max(b.y, s.y + dy));
       item = this.rooted({ ...s, x, y }, event.altKey);
     } else {
       // A corner dragged: the opposite corner stays, the drawing keeps its shape.

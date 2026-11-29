@@ -125,7 +125,9 @@ export function placeDecorations(list: readonly DecorationPlace[], page: { w: nu
     const h = d.size * short;
     const w = (motif.w / motif.h) * h;
     const out: PlacedDecoration = { kind: d.kind, x: d.x * page.w, y: d.y * page.h, w, h, flip: !!d.flip, rooted: !!d.rooted };
-    return d.rooted ? root(out, border) : out;
+    // Inside the border, whatever paper it was placed on: nothing reaches past the frame onto the edge of the paper.
+    const inside = { ...out, x: Math.min(border.x + border.w - w, Math.max(border.x, out.x)), y: Math.min(border.y + border.h - h, Math.max(border.y, out.y)) };
+    return d.rooted ? root(inside, border) : inside;
   });
 }
 

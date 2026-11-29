@@ -19,25 +19,25 @@ const bough: Motif = {
   w: 136,
   h: 224,
   root: 'left',
-  opacity: 0.35,
+  opacity: 0.62,
   draw: () =>
     el('path', {
       d:
         'M0,221C11,194 9,165 30,135C49,106 79,73 98,55C108,45 115,31 117,16' +
         'M31,133C51,116 70,120 90,112Q111,103 129,87M55,101C64,84 65,63 58,47Q53,38 47,32',
-      'stroke-width': 1.8,
+      'stroke-width': 3.24,
     }) +
     el('path', {
       d:
         'M0,188Q10,164 24,153Q37,143 55,140M63,77Q69,50 82,39M73,114Q84,103 90,91' +
         'M99,106Q117,107 132,98M87,65Q101,64 112,56M108,44Q109,32 105,24M32,133Q34,117 28,107',
-      'stroke-width': 1.06,
+      'stroke-width': 1.91,
     }) +
     el('path', {
       d:
         'M47,32Q38,27 39,18Q48,22 47,32ZM82,39Q81,27 91,23Q94,32 82,39ZM117,16Q115,7 124,4Q127,13 117,16Z' +
         'M129,87Q124,79 132,73Q136,81 129,87ZM90,91Q87,82 96,78Q98,87 90,91ZM55,140Q58,131 68,133Q64,141 55,140Z',
-      'stroke-width': 0.9,
+      'stroke-width': 1.62,
       opacity: 0.74,
     }),
 };
@@ -47,15 +47,15 @@ const trail: Motif = {
   w: 274,
   h: 66,
   root: 'bottom',
-  opacity: 0.35,
+  opacity: 0.62,
   draw: () =>
     el('path', {
       d: 'M0,66C40,58 83,63 131,46C169,33 212,37 264,13M63,59Q87,49 103,35M117,50Q145,53 164,44M149,41Q172,33 185,19M211,30Q229,33 242,27',
-      'stroke-width': 1.22,
+      'stroke-width': 2.2,
     }) +
     el('path', {
       d: 'M103,35Q103,26 111,23Q113,31 103,35ZM185,19Q185,11 194,8Q195,17 185,19ZM264,13Q264,5 272,3Q273,11 264,13Z',
-      'stroke-width': 0.9,
+      'stroke-width': 1.62,
       opacity: 0.74,
     }),
 };
@@ -77,8 +77,8 @@ function leaf(x: number, y: number, deg: number, len: number): string {
 /** A berry on a short stalk from `x,y`. */
 function berry(x: number, y: number, dx: number, dy: number, r: number): string {
   return (
-    el('path', { d: `M${n(x)},${n(y)}L${n(x + dx)},${n(y + dy)}`, 'stroke-width': 0.8 }) +
-    el('circle', { cx: n(x + dx), cy: n(y + dy), r: n(r), 'stroke-width': 0.9 })
+    el('path', { d: `M${n(x)},${n(y)}L${n(x + dx)},${n(y + dy)}`, 'stroke-width': 1.44 }) +
+    el('circle', { cx: n(x + dx), cy: n(y + dy), r: n(r), 'stroke-width': 1.62 })
   );
 }
 
@@ -87,17 +87,17 @@ const sprig: Motif = {
   w: 160,
   h: 180,
   root: 'bottom',
-  opacity: 0.38,
+  opacity: 0.65,
   draw: () =>
     // Three stems from the one root, the tallest arching over to the left.
     el('path', {
       d: 'M112,180C110,150 100,118 80,92C62,68 44,48 24,30M112,180C118,156 130,134 148,114M112,180C98,166 76,160 50,163',
-      'stroke-width': 1.7,
+      'stroke-width': 3.06,
     }) +
     // Grass at the root, standing on the border.
     el('path', {
       d: 'M100,180Q102,172 97,163M106,180Q108,169 104,158M120,180Q121,171 127,164M127,180Q131,174 136,171M92,180Q92,176 87,173',
-      'stroke-width': 1,
+      'stroke-width': 1.8,
     }) +
     el('path', {
       d: [
@@ -113,7 +113,7 @@ const sprig: Motif = {
         leaf(66, 161, -64, 14),
         leaf(50, 163, 180, 15),
       ].join(''),
-      'stroke-width': 0.95,
+      'stroke-width': 1.71,
     }) +
     `<g opacity="0.85">` +
     berry(24, 30, -5, -7, 3.6) +
@@ -129,14 +129,14 @@ const spray: Motif = {
   w: 88,
   h: 56,
   root: null,
-  opacity: 0.3,
+  opacity: 0.55,
   draw: () =>
     `<g transform="translate(44,35)">` +
     el('path', {
       d:
         'M-43,18C-13,17 12,8 34,-18M-20,14Q-17,3 -7,-4M-3,10Q7,19 20,15M14,1Q18,-12 16,-23M24,-8Q33,-6 42,-14' +
         'M-7,-4Q-7,-12 1,-14Q2,-6 -7,-4ZM16,-23Q10,-28 14,-34Q20,-31 16,-23ZM34,-18Q34,-25 40,-27Q42,-21 34,-18Z',
-      'stroke-width': 1.75,
+      'stroke-width': 3.15,
     }) +
     `</g>`,
 };

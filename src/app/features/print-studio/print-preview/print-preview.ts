@@ -1314,7 +1314,7 @@ export class PrintPreview {
     return this.pickGap(x, y) || this.openPageMenu(x, y);
   }
 
-  /** Nothing else under a right click: the page's own menu (adding an ornament there). False off the page. */
+  /** Nothing else under a right click at (`x`, `y`) on the screen: the page's own menu (adding an ornament there). False off the page. */
   private openPageMenu(x: number, y: number): boolean {
     const page = this.sheet()?.nativeElement.getBoundingClientRect();
     if (!page?.width || !page.height) return false;
