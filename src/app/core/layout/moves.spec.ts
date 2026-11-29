@@ -1,7 +1,7 @@
 import { sampleDocument } from '../model/sample';
 import { TreeIndex } from '../model/tree-index';
 import { Layouter, WIDE } from './engine';
-import { addBend, applyBends, applyMoves, bent, removeBend } from './moves';
+import { addBend, applyBends, applyEnds, applyMoves, bent, endAt, endPoint, removeBend } from './moves';
 import { crossing } from './route';
 import { LAYOUT, LayoutCard, LayoutResult, Pt } from './types';
 
@@ -325,5 +325,48 @@ describe('cards moved by hand', () => {
         ),
       ).toBeNull();
     });
+  });
+});
+
+describe('where lines come into their cards, put there by hand', () => {
+  const box = { x: 100, y: 200, w: 188, h: 66 };
+
+  it('finds the point on the side, and the side and share back from a point on the edge', () => {
+    expect(endPoint(box, { side: 'top', at: 0.25 })).toEqual({ x: 147, y: 200 });
+    expect(endPoint(box, { side: 'left', at: 0.5 })).toEqual({ x: 100, y: 233 });
+    expect(endPoint(box, { side: 'right', at: 1 })).toEqual({ x: 288, y: 266 });
+    expect(endAt(box, { x: 100, y: 233 })).toEqual({ side: 'left', at: 0.5 });
+    expect(endAt(box, { x: 194, y: 199 })).toEqual({ side: 'top', at: 0.5 });
+    // Off the card, the nearest side, the share kept on it.
+    expect(endAt(box, { x: 400, y: 210 })).toEqual({ side: 'right', at: expect.closeTo(10 / 66) });
+  });
+
+  it('leads a line into the side of its card, running in from that side, the others as they were', () => {
+    const l = sample();
+    const line = l.lines.find((x) => x.childId === 'I29')!;
+    const child = card(l, 'I29');
+    const led = applyEnds(l, new Map([[line.key, { side: 'left' as const, at: 0.5 }]]));
+    const after = led.lines.find((x) => x.key === line.key)!;
+    const end = after.points.at(-1)!;
+    const before = after.points.at(-2)!;
+    expect(end).toEqual({ x: child.x, y: child.y + child.h / 2 });
+    // In from the left: level, from outside the card.
+    expect(before.y).toBeCloseTo(end.y, 5);
+    expect(before.x).toBeLessThan(end.x);
+    expect(after.points[0]).toEqual(line.points[0]);
+    expect(straight(after.points)).toBe(true);
+    for (const other of l.lines) if (other.key !== line.key) expect(led.lines).toContain(other);
+  });
+
+  it('moves a line along the top of its card, and leaves one already there as it is', () => {
+    const l = sample();
+    const line = l.lines.find((x) => x.childId === 'I29')!;
+    const child = card(l, 'I29');
+    const led = applyEnds(l, new Map([[line.key, { side: 'top' as const, at: 0.2 }]]));
+    const end = led.lines.find((x) => x.key === line.key)!.points.at(-1)!;
+    expect(end.x).toBeCloseTo(child.x + child.w * 0.2, 5);
+    expect(end.y).toBeCloseTo(child.y, 5);
+    const at = (line.points.at(-1)!.x - child.x) / child.w;
+    expect(applyEnds(l, new Map([[line.key, { side: 'top' as const, at }]]))).toBe(l);
   });
 });

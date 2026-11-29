@@ -252,6 +252,14 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
         : undefined,
     ],
     [
+      'lineEnds',
+      p.lineEnds && Object.keys(p.lineEnds).length
+        ? Object.entries(p.lineEnds)
+            .map(([key, end]) => `${key}:${end.side},${Number(end.at.toFixed(3))}`)
+            .join(' ')
+        : undefined,
+    ],
+    [
       'gaps',
       p.gaps && Object.keys(p.gaps).length
         ? Object.entries(p.gaps)

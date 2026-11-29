@@ -12,7 +12,7 @@ import { Fitted, Room, fitLayoutSteps, fitShapesSteps, place } from '../layout/f
 import { Steps, finish } from '../layout/steps';
 import { RELATION_DASH, roundedPath, sharedPaths } from '../layout/lines';
 import { spreadGaps } from '../layout/gaps';
-import { applyBends, applyMoves } from '../layout/moves';
+import { applyBends, applyEnds, applyMoves } from '../layout/moves';
 import { LAYOUT, LayoutCard, LayoutOptions, LayoutResult, Pt, TIGHT_LAYOUT } from '../layout/types';
 import { unionMark } from '../layout/union-marks';
 import { diedAtBirth } from '../model/completeness';
@@ -708,7 +708,9 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
   say('draw', { cards: fitted.layout.cards.length });
   const moved = settings.moves ? applyMoves(fitted.layout, new Map(Object.entries(settings.moves)), lineClearance(options)) : fitted.layout;
   // Lines led by hand keep their bends; their ends stay with the marker and the card.
-  const layout = settings.lineBends ? applyBends(moved, new Map(Object.entries(settings.lineBends))) : moved;
+  // Lines brought into their card elsewhere by hand are led there (and then kept as led, where they were).
+  const ended = settings.lineEnds ? applyEnds(moved, new Map(Object.entries(settings.lineEnds)), lineClearance(options)) : moved;
+  const layout = settings.lineBends ? applyBends(ended, new Map(Object.entries(settings.lineBends))) : ended;
   const s = fitted.scale;
   const W = ctx.page.w;
   const H = ctx.page.h;
