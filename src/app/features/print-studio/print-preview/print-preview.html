@@ -35,9 +35,11 @@
     >
       <div class="lens" [style.transform]="lensTransform()">
         <div #sheet class="page"></div>
-        @if (decorations().length) {
+        @if (decorations().length || decorationGhost()) {
           <stemma-decoration-boxes
             [items]="decorations()"
+            [ghost]="decorationGhost()"
+            [ink]="decorationInk()"
             [border]="border()"
             [pageWidth]="width()"
             [pageHeight]="height()"

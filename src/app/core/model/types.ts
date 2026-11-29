@@ -338,6 +338,8 @@ export interface PrintSettings extends CardSettings {
    * page finds room for by itself. An empty list: none at all. Placed by the page when not set.
    */
   decorations?: readonly DecorationPlace[];
+  /** How strongly the ornaments are drawn: their lines heavier and darker. Light when not set. */
+  decorationInk?: DecorationInk;
   /** People hidden from prints are printed all the same. */
   showHidden: boolean;
   /**
@@ -440,9 +442,14 @@ export function anchorShares(anchor: Anchor): { x: number; y: number } {
 }
 
 /** The drawings a page can be decorated with (see core/poster/decoration-motifs.ts). */
-export type DecorationKind = 'bough' | 'trail' | 'sprig' | 'spray';
+export type DecorationKind = 'bough' | 'trail' | 'sprig' | 'fern' | 'meadow' | 'garland' | 'laurel' | 'spray';
 
-export const DECORATION_KINDS: readonly DecorationKind[] = ['bough', 'trail', 'sprig', 'spray'];
+/** How strongly the ornaments are drawn (see PrintSettings.decorationInk). */
+export type DecorationInk = 'light' | 'medium' | 'strong';
+
+export const DECORATION_INKS: readonly DecorationInk[] = ['light', 'medium', 'strong'];
+
+export const DECORATION_KINDS: readonly DecorationKind[] = ['bough', 'trail', 'sprig', 'fern', 'meadow', 'garland', 'laurel', 'spray'];
 
 /**
  * An ornament on the printed page: its top left corner as shares of the page's width and height, and its height

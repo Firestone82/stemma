@@ -404,6 +404,8 @@
     <xs:attribute name="showDecorations" type="xs:boolean" default="false"/>
     <!-- 1.9: the ornaments placed by hand, in place of those the page places by itself: "kind:x,y,size[,flags]" with a space between them (kind bough, trail, sprig or spray; x y the top left corner as shares of the page; size the height as a share of its shorter side; flags f mirrored, r standing on the border), or "none". -->
     <xs:attribute name="decorations" type="xs:string"/>
+    <!-- 1.9: how strongly the ornaments are drawn: light (when absent), medium or strong. -->
+    <xs:attribute name="decorationInk" type="xs:string"/>
     <!-- 1.6: people hidden from prints are printed all the same. -->
     <xs:attribute name="showHidden" type="xs:boolean" default="false"/>
     <!-- 1.8: the PDF in pieces on sheets of this paper, to be glued together; borderless: the printer prints to the edge. -->

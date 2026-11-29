@@ -83,6 +83,22 @@ describe('poster decorations', () => {
     expect(decorationPlaces([sprig], { w: 600, h: 400 })[0]).toMatchObject({ kind: 'sprig', size: 0.25, rooted: true });
   });
 
+  it('hangs a garland from the top of the border', () => {
+    const border = { x: 20, y: 20, w: 560, h: 360 };
+    const [garland] = placeDecorations([{ kind: 'garland', x: 0.3, y: 0.5, size: 0.2, rooted: true }], { w: 600, h: 400 }, border);
+    expect(garland.y).toBeCloseTo(20);
+  });
+
+  it('draws the ornaments lighter by default, heavier and darker when asked', () => {
+    const list = [{ kind: 'sprig' as const, x: 0, y: 0, w: 160, h: 180, flip: false, rooted: true }];
+    const widths = (svg: string) => [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    const opacity = (svg: string) => Number(/class="pp-decoration"[^>]*opacity="([\d.]+)"/.exec(svg)?.[1]);
+    const light = drawDecorations(list);
+    const strong = drawDecorations(list, 'strong');
+    expect(widths(light)[0]).toBeLessThan(widths(strong)[0]);
+    expect(opacity(light)).toBeLessThan(opacity(strong));
+  });
+
   it('keeps an ornament placed by hand inside the border, off the edge of the paper', () => {
     const border = { x: 20, y: 20, w: 560, h: 360 };
     const [bough] = placeDecorations([{ kind: 'bough', x: 0.8, y: 0, size: 0.5, rooted: true, flip: true }], { w: 600, h: 400 }, border);

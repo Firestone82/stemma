@@ -75,3 +75,13 @@
     cursor: nwse-resize;
   }
 }
+
+/* Where an ornament about to be added would go (the add menu's choice under the pointer). */
+.decoration-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--focus);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+  pointer-events: none;
+}

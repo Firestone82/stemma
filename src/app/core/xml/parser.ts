@@ -8,7 +8,9 @@ import {
   DateStyle,
   ChildRelation,
   DEFAULT_PRINT,
+  DECORATION_INKS,
   DECORATION_KINDS,
+  DecorationInk,
   DecorationKind,
   DecorationPlace,
   LEGEND_GAP_MAX,
@@ -216,6 +218,7 @@ const KNOWN = {
       'showFrame',
       'showDecorations',
       'decorations',
+      'decorationInk',
       'showHidden',
       'legendBox',
       'tiles',
@@ -557,6 +560,8 @@ class Reader {
     if (box) print.legendBox = box;
     const decorations = parseDecorations(el.getAttribute('decorations'));
     if (decorations) print.decorations = decorations;
+    const ink = el.getAttribute('decorationInk') as DecorationInk | null;
+    if (ink && ink !== 'light' && DECORATION_INKS.includes(ink)) print.decorationInk = ink;
     const tiles = el.getAttribute('tiles')?.trim();
     if (tiles) print.tiles = tiles;
     if (boolAttr(el, 'tilesBorderless', false)) print.tilesBorderless = true;

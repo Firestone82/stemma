@@ -27,3 +27,6 @@
     }
   </div>
 }
+@if (ghostBox(); as g) {
+  <div class="decoration-ghost" [style.left.%]="g.x * 100" [style.top.%]="g.y * 100" [style.width.%]="g.w * 100" [style.height.%]="g.h * 100"></div>
+}

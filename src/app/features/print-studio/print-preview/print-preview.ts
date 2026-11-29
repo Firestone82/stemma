@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { Anchor, DecorationPlace, LegendBox, LineEnd, PrintSettings } from '../../../core/model/types';
+import { Anchor, DecorationInk, DecorationPlace, LegendBox, LineEnd, PrintSettings } from '../../../core/model/types';
 import { NamesStyle, PosterResult } from '../../../core/poster/poster';
 import { CardGap, GAP_WIDEST, gapAt, gapBetween, gapKey } from '../../../core/layout/gaps';
 import { roundedPath } from '../../../core/layout/lines';
@@ -51,6 +51,10 @@ export class PrintPreview {
   readonly decorations = input<readonly DecorationBox[]>([]);
   /** The line the ornaments grow out of (PosterResult.border). */
   readonly border = input<LegendBox | null>(null);
+  /** An ornament about to be added, drawn faintly where it would go (see DecorationMenu.preview). */
+  readonly decorationGhost = input<DecorationBox | null>(null);
+  /** How strongly the ornaments are drawn (PrintSettings.decorationInk). */
+  readonly decorationInk = input<DecorationInk | undefined>(undefined);
   /** The ornaments as they are to be kept, after one was moved, resized or removed. */
   readonly decorationsChange = output<DecorationPlace[]>();
   /** An ornament's menu was asked for (right click): which one, and where. */

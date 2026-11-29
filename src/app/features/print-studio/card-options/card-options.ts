@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { CardSettings, PrintSettings } from '../../../core/model/types';
+import { CardSettings, DECORATION_INKS, DecorationInk, PrintSettings } from '../../../core/model/types';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
 import { CardSettingsForm } from '../../../shared/card-settings/card-settings';
+import { SegmentOption, Segmented } from '../../../shared/segmented/segmented';
 import { Switch } from '../../../shared/switch/switch';
 import { PrintModel } from '../print-model';
 
@@ -17,13 +18,19 @@ const SWITCHES: readonly { key: PageKey; label: MessageKey }[] = [
   { key: 'showHidden', label: 'print.showHidden' },
 ];
 
+const INK_LABELS: Readonly<Record<DecorationInk, MessageKey>> = {
+  light: 'print.decorationInk.light',
+  medium: 'print.decorationInk.medium',
+  strong: 'print.decorationInk.strong',
+};
+
 /**
  * What the cards show (every part can be switched off) and which parts of the page there are. The words on
  * the page are in the app's language (Appearance).
  */
 @Component({
   selector: 'stemma-card-options',
-  imports: [Switch, CardSettingsForm],
+  imports: [Switch, Segmented, CardSettingsForm],
   templateUrl: './card-options.html',
   styleUrl: './card-options.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +41,8 @@ export class CardOptions {
   protected readonly t = inject(I18n).t;
 
   protected readonly settings = this.model.settings;
+  /** How strongly the decorations are drawn: light unless asked otherwise. */
+  protected readonly inks = computed<SegmentOption<DecorationInk>[]>(() => DECORATION_INKS.map((value) => ({ value, label: this.t(INK_LABELS[value]) })));
   protected readonly switches = computed(() => SWITCHES.map((x) => ({ ...x, on: this.model.settings()[x.key] })));
 
   protected setCards(patch: Partial<CardSettings>): void {
