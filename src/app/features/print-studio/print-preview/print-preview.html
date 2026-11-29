@@ -163,11 +163,13 @@
   }
 </div>
 <p class="summary">
-  <span class="line">{{ summary() }}</span>
-  <span class="line extras">
+  <span class="line top">
+    <span>{{ summary() }}</span>
     @if (note(); as n) {
-      <span [class.warn]="n.warn">{{ n.text }}</span>
+      <span class="note-end" [class.warn]="n.warn">{{ n.text }}</span>
     }
+  </span>
+  <span class="line extras">
     @if (omitted(); as count) {
       <span class="omitted">
         {{ t('print.omitted', { count }) }}

@@ -377,6 +377,17 @@
     min-height: 1.4em;
   }
 
+  .top {
+    align-self: stretch;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .note-end {
+    margin-left: auto;
+    text-align: right;
+  }
+
   .warn {
     color: var(--danger);
     font-weight: 500;
