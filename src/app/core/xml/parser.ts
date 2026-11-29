@@ -35,6 +35,9 @@ import {
   ViewSettings,
   HEAD_ALIGN_VALUES,
   CardMove,
+  LINE_END_SIDES,
+  LineEnd,
+  LineEndSide,
   GAP_PERCENT,
 } from '../model/types';
 import { CURRENT_FORMAT, ROOT_ELEMENT, XML_NAMESPACE, compareFormat, formatVersionString, parseFormatVersion } from './format';
@@ -192,6 +195,7 @@ const KNOWN = {
       'titleAt',
       'moves',
       'lineBends',
+      'lineEnds',
       'gaps',
       'added',
       'omitted',
@@ -516,6 +520,17 @@ class Reader {
       if (points.length >= 2) bends[part.slice(0, cut)] = points;
     }
     if (Object.keys(bends).length) print.lineBends = bends;
+    // "F2|I3:left,0.5 F3|I9:top,0.25": where lines come into their card, put there by hand.
+    const ends: Record<string, LineEnd> = {};
+    for (const part of (el.getAttribute('lineEnds') ?? '').split(/\s+/)) {
+      const cut = part.lastIndexOf(':');
+      if (cut <= 0) continue;
+      const [side, at] = part.slice(cut + 1).split(',');
+      const share = Number(at);
+      if ((LINE_END_SIDES as readonly string[]).includes(side) && Number.isFinite(share))
+        ends[part.slice(0, cut)] = { side: side as LineEndSide, at: Math.min(1, Math.max(0, share)) };
+    }
+    if (Object.keys(ends).length) print.lineEnds = ends;
     // "I12|I13:24 I3|I9:40": gaps between two cards made wider by hand, and by how much.
     const gaps: Record<string, number> = {};
     for (const part of (el.getAttribute('gaps') ?? '').split(/\s+/)) {

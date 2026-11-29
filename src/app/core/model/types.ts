@@ -239,6 +239,20 @@ export interface CardMove {
   sy?: number;
 }
 
+/** The sides of a card a line from the parents can come into (see LineEnd). */
+export const LINE_END_SIDES = ['top', 'left', 'right', 'bottom'] as const;
+export type LineEndSide = (typeof LINE_END_SIDES)[number];
+
+/**
+ * Where a line comes into its child's card, put there by hand: the side of the card, and how far along it as a
+ * share of the side (from the left on the top and the foot, from the top on the left and the right; 0.5 is the
+ * middle).
+ */
+export interface LineEnd {
+  side: LineEndSide;
+  at: number;
+}
+
 export interface PrintSettings extends CardSettings {
   /** 'A4', 'A3', 'A2', 'A1', 'A0', 'letter', 'tabloid', or 'fit' for a page the size of the tree. */
   paper: string;
@@ -358,6 +372,11 @@ export interface PrintSettings extends CardSettings {
    * stay with the marker and the card wherever they go; the bends in between stay where they were put.
    */
   lineBends?: Readonly<Record<string, readonly { x: number; y: number }[]>>;
+  /**
+   * Where lines come into their child's card when moved there by hand, by line (`family|child`): the side of
+   * the card and how far along it (see LineEnd). In the middle of the card's top when not set.
+   */
+  lineEnds?: Readonly<Record<string, LineEnd>>;
   /**
    * Gaps between two cards made wider by hand, by the two people (`left|right`, or `upper|lower`; see gapKey):
    * how much wider, in the layout's units. The arrangement stays; the cards beyond the gap (and what hangs under

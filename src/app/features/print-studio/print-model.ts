@@ -4,7 +4,19 @@ import { CutLine, cutOff } from '../../core/model/cut-off';
 import { GAP_WIDEST } from '../../core/layout/gaps';
 import { forgetPrintFor, savePrintFor, savedPrintForCouple, savedPrintOf, updatePrint, useSavedPrint } from '../../core/model/operations';
 import { isBrokenUp, relationshipStatus } from '../../core/model/relationship';
-import { Anchor, DEFAULT_PRINT, Reach, LEGEND_GAP_CM, LegendBox, anchorShares, effectivePrint, printDefaults, PrintSettings } from '../../core/model/types';
+import {
+  Anchor,
+  CardMove,
+  DEFAULT_PRINT,
+  LineEnd,
+  Reach,
+  LEGEND_GAP_CM,
+  LegendBox,
+  anchorShares,
+  effectivePrint,
+  printDefaults,
+  PrintSettings,
+} from '../../core/model/types';
 import { CARD_WIDTH } from '../../core/card/card-design';
 import { PAPERS, PX_PER_MM } from '../../core/poster/paper';
 import { escapeText } from '../../core/xml/xml-writer';
@@ -26,6 +38,7 @@ import { MessageKey } from '../../i18n/locales';
 import { STATUS_LABEL } from '../../i18n/labels';
 import { DocumentActions } from '../../state/document-actions';
 import { UiState } from '../../state/ui-state';
+import { leaders } from './group-moves';
 
 /** The print settings that lay the tree out anew: changing one puts back the cards moved and lines led by hand. */
 const RELAYOUT = new Set<keyof PrintSettings>([
@@ -583,20 +596,48 @@ export class PrintModel {
 
   /** Moves a card by hand, from where it is now: the lines to it follow. */
   moveCard(personId: string, dx: number, dy: number, alone = false): void {
+    this.moveCards([personId], dx, dy, alone);
+  }
+
+  /**
+   * Moves cards by hand together, as one step, each as far: what hangs under them follows (unless `alone`), and a
+   * card that would follow another one moved with it is not moved again on its own (see leaders).
+   */
+  moveCards(personIds: readonly string[], dx: number, dy: number, alone = false): void {
+    if (!personIds.length) return;
     const moves = { ...(this.settings().moves ?? {}) };
-    const at = moves[personId] ?? { x: 0, y: 0 };
-    const r = (v: number) => Math.round(v * 10) / 10;
-    // Alone (Ctrl held): only the card goes; its partner and children stay where they are.
-    const x = r(at.x + (alone ? 0 : dx));
-    const y = r(at.y + (alone ? 0 : dy));
-    const sx = r((at.sx ?? 0) + (alone ? dx : 0));
-    const sy = r((at.sy ?? 0) + (alone ? dy : 0));
-    const small = (v: number) => Math.abs(v) < 0.5;
-    if (small(x) && small(y) && small(sx) && small(sy)) delete moves[personId];
-    else moves[personId] = small(sx) && small(sy) ? { x, y } : { x, y, sx, sy };
+    const ids = alone || personIds.length < 2 ? personIds : leaders(this.store.index(), new Set(this.poster()?.shown ?? personIds), personIds);
+    for (const personId of ids) addMove(moves, personId, dx, dy, alone);
     // Every move is a step of its own to undo, however quickly one follows another.
     this.set({ moves: Object.keys(moves).length ? moves : undefined }, `print move ${++this.stepCount}`);
   }
+
+  /**
+   * Where a line comes into its child's card (see LineEnd), or (null) back in the middle of the card's top. A line
+   * led by hand that now comes in from another side is led by the layout again, as its bends were for the old way in.
+   */
+  setLineEnd(key: string, end: LineEnd | null): void {
+    const ends = { ...(this.settings().lineEnds ?? {}) };
+    const was = ends[key]?.side ?? 'top';
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    if (end && !(end.side === 'top' && Math.abs(end.at - 0.5) < 0.001)) ends[key] = { side: end.side, at: r(Math.min(1, Math.max(0, end.at))) };
+    else delete ends[key];
+    const patch: Partial<PrintSettings> = { lineEnds: Object.keys(ends).length ? ends : undefined };
+    const bends = this.settings().lineBends;
+    if (bends?.[key] && (end?.side ?? 'top') !== was) {
+      const rest = { ...bends };
+      delete rest[key];
+      patch.lineBends = Object.keys(rest).length ? rest : undefined;
+    }
+    this.set(patch, `print end ${++this.stepCount}`);
+  }
+
+  /** Every line back into the middle of its card's top. */
+  unend(): void {
+    this.set({ lineEnds: undefined }, `print end ${++this.stepCount}`);
+  }
+
+  readonly endedKeys = computed(() => Object.keys(this.settings().lineEnds ?? {}));
 
   /** Puts one card, or all of them, back where the layout has them. */
   unmove(personId?: string): void {
@@ -1060,7 +1101,7 @@ export class PrintModel {
     // (in the same step, so undoing the change brings them back).
     const s = this.settings();
     const relayout = (Object.keys(patch) as (keyof PrintSettings)[]).some((k) => RELAYOUT.has(k) && JSON.stringify(patch[k]) !== JSON.stringify(s[k]));
-    if (relayout && (s.moves || s.lineBends)) patch = { ...patch, moves: undefined, lineBends: undefined };
+    if (relayout && (s.moves || s.lineBends || s.lineEnds)) patch = { ...patch, moves: undefined, lineBends: undefined, lineEnds: undefined };
     this.store.update((doc) => updatePrint(doc, patch), step);
     this.ui.printEdited();
   }
@@ -1257,4 +1298,17 @@ function placeIn(inner: LegendBox, at: Anchor, w: number, h: number, clear = { x
   // In a corner, as far inside the margin as the page keeps it from the frame's flourishes (as the page's placeAt).
   const c = to.x !== 0.5 && to.y !== 0.5 ? clear : { x: 0, y: 0 };
   return { x: inner.x + c.x + to.x * (inner.w - 2 * c.x - w), y: inner.y + c.y + to.y * (inner.h - 2 * c.y - h), w, h };
+}
+
+/** A card moved so much further by hand, in `moves` (see PrintSettings.moves): alone (Ctrl held), nothing follows it. */
+function addMove(moves: Record<string, CardMove>, personId: string, dx: number, dy: number, alone: boolean): void {
+  const at = moves[personId] ?? { x: 0, y: 0 };
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const x = r(at.x + (alone ? 0 : dx));
+  const y = r(at.y + (alone ? 0 : dy));
+  const sx = r((at.sx ?? 0) + (alone ? dx : 0));
+  const sy = r((at.sy ?? 0) + (alone ? dy : 0));
+  const small = (v: number) => Math.abs(v) < 0.5;
+  if (small(x) && small(y) && small(sx) && small(sy)) delete moves[personId];
+  else moves[personId] = small(sx) && small(sy) ? { x, y } : { x, y, sx, sy };
 }

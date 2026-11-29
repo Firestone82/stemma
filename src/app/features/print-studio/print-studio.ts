@@ -11,7 +11,8 @@ import { PaperOptions } from './paper-options/paper-options';
 import { Addable } from '../../core/poster/scope';
 import { MessageKey } from '../../i18n/locales';
 import { PrintModel } from './print-model';
-import { BoxesPlaced, PrintPreview, placedSettings } from './print-preview/print-preview';
+import { BoxesPlaced, CardMenuAsk, LineMenuAsk, PrintPreview, placedSettings } from './print-preview/print-preview';
+import { ContextMenu } from './context-menu/context-menu';
 import { PreviewWindow } from './preview-window/preview-window';
 import { ReachOptions } from './reach-options/reach-options';
 import { TitleOptions } from './title-options/title-options';
@@ -21,9 +22,6 @@ const MIN_CONTROLS = 550;
 /** Around the page in the preview: its padding left and right, and above and below with the gap and the summary line under it. */
 const PREVIEW_PAD_X = 56;
 const PREVIEW_PAD_Y = 24 + 14 + 12 + 22;
-/** About how big a card's menu is, to keep it on the screen. */
-const MENU_W = 280;
-const MENU_H = 400;
 
 /**
  * Print and export, as a page of its own (at #/print, see PrintRoute) in
@@ -36,7 +34,20 @@ const MENU_H = 400;
  */
 @Component({
   selector: 'stemma-print-studio',
-  imports: [Scroll, Icon, HistoryButtons, PrintPreview, CentreOptions, ReachOptions, CardOptions, PaperOptions, TitleOptions, NamesOptions, OutputActions],
+  imports: [
+    Scroll,
+    Icon,
+    ContextMenu,
+    HistoryButtons,
+    PrintPreview,
+    CentreOptions,
+    ReachOptions,
+    CardOptions,
+    PaperOptions,
+    TitleOptions,
+    NamesOptions,
+    OutputActions,
+  ],
   templateUrl: './print-studio.html',
   styleUrl: './print-studio.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,13 +87,54 @@ export class PrintStudio {
 
   /** Escape leaves the page, unless a dialog is open over it; zoomed into the preview, it first goes back to the whole page. */
   /** The menu of a card in the page (right click): who it is, bringing their family onto the print, and leaving them out. */
-  protected readonly menu = signal<{ id: string; name: string; x: number; y: number } | null>(null);
+  protected readonly menu = signal<{ id: string; name: string; x: number; y: number; selected: string[] } | null>(null);
   /** The menu of the families' names' box in the page (right click): where it stands. */
   protected readonly boxMenu = signal<{ x: number; y: number } | null>(null);
+  /** The menu of a line in the page (right click): its bends, where it comes into its card, leaving out who hangs on it. */
+  protected readonly lineMenu = signal<LineMenuAsk | null>(null);
+
+  private closeMenus(): void {
+    this.menu.set(null);
+    this.boxMenu.set(null);
+    this.lineMenu.set(null);
+  }
 
   protected openBoxMenu(at: { x: number; y: number }): void {
-    this.menu.set(null);
-    this.boxMenu.set({ x: Math.max(8, Math.min(at.x, window.innerWidth - MENU_W - 8)), y: Math.max(8, Math.min(at.y, window.innerHeight - 120)) });
+    this.closeMenus();
+    this.boxMenu.set(at);
+  }
+
+  protected openLineMenu(ask: LineMenuAsk): void {
+    this.closeMenus();
+    this.lineMenu.set(ask);
+  }
+
+  /** The line of the menu led as it says (a bend put on or taken off), or (null) by the layout again. */
+  protected lineBend(points: { x: number; y: number }[] | null): void {
+    const l = this.lineMenu();
+    this.lineMenu.set(null);
+    if (!l) return;
+    if (points && points.length > 2) this.model.bendLine(l.key, points);
+    else this.model.unbend(l.key);
+  }
+
+  protected lineUnbend(): void {
+    const l = this.lineMenu();
+    this.lineMenu.set(null);
+    if (l) this.model.unbend(l.key);
+  }
+
+  protected lineUnend(): void {
+    const l = this.lineMenu();
+    this.lineMenu.set(null);
+    if (l) this.model.setLineEnd(l.key, null);
+  }
+
+  /** Everyone who hangs on the line of the menu (and the lines sharing its stretch) left out of the print. */
+  protected lineCut(): void {
+    const l = this.lineMenu();
+    this.lineMenu.set(null);
+    if (l) this.model.omitBranch(l.cuts);
   }
 
   /** The names' box as small as what is in it. */
@@ -103,15 +155,24 @@ export class PrintStudio {
     this.model.stage({ legendBox: undefined, legendAnchor: undefined });
   }
 
-  protected openMenu(at: { personId: string; x: number; y: number }): void {
-    this.boxMenu.set(null);
-    this.menu.set({
-      id: at.personId,
-      name: this.model.nameOf(at.personId),
-      // Kept on the screen.
-      x: Math.max(8, Math.min(at.x, window.innerWidth - MENU_W - 8)),
-      y: Math.max(8, Math.min(at.y, window.innerHeight - MENU_H - 8)),
-    });
+  protected openMenu(at: CardMenuAsk): void {
+    this.closeMenus();
+    this.menu.set({ id: at.personId, name: this.model.nameOf(at.personId), x: at.x, y: at.y, selected: at.selected });
+  }
+
+  /** How many cards are selected with the menu's card, when more than it: they can be left out together. */
+  protected readonly menuOthers = computed(() => {
+    const m = this.menu();
+    const centre = this.model.centerId();
+    const ids = m?.selected.filter((id) => id !== centre) ?? [];
+    return m && m.selected.length > 1 && ids.length ? ids.length : 0;
+  });
+
+  protected hideSelected(): void {
+    const m = this.menu();
+    this.menu.set(null);
+    const centre = this.model.centerId();
+    for (const id of m?.selected ?? []) if (id !== centre) this.model.omit(id);
   }
 
   /** The title or the families' names placed by hand in the page (or put back): waiting, with the other changes that wait, until applied. */
@@ -169,12 +230,9 @@ export class PrintStudio {
     if (m) this.model.unmove(m.id);
   }
 
-  /** A press anywhere but in a card's menu closes it. */
+  /** A press anywhere but in a menu closes it. */
   protected onPointerDown(event: PointerEvent): void {
-    if (!(event.target as Element | null)?.closest('.card-menu')) {
-      if (this.menu()) this.menu.set(null);
-      if (this.boxMenu()) this.boxMenu.set(null);
-    }
+    if (!(event.target as Element | null)?.closest('.card-menu')) this.closeMenus();
   }
 
   protected hide(personId: string): void {
@@ -183,13 +241,14 @@ export class PrintStudio {
   }
 
   protected onEscape(): void {
-    if (this.menu() || this.boxMenu()) {
-      this.menu.set(null);
-      this.boxMenu.set(null);
+    if (this.menu() || this.boxMenu() || this.lineMenu()) {
+      this.closeMenus();
       return;
     }
     if (document.querySelector('dialog[open]')) return;
     const preview = this.previewPane();
+    // Then what is selected on the page.
+    if (preview?.clearSelection()) return;
     // What waits to be applied is forgotten first; then the closer look; then the studio.
     if (this.model.discardStaged()) return;
     if (preview?.zoomedIn()) preview.resetZoom();

@@ -74,7 +74,7 @@
     height: 100%;
   }
 
-  /* A card can be dragged to another place; a click opens its menu. */
+  /* A card can be dragged to another place; a click selects it, a right click opens its menu. */
   ::ng-deep [data-person] {
     cursor: grab;
 
@@ -83,14 +83,14 @@
     }
   }
 
-  /* A click on a line takes away everyone who hangs on it: the lines that would go, while the pointer is on one. */
+  /* The line under the pointer, which a click selects and a right click offers a menu for. */
   .page.on-line {
     cursor: pointer;
   }
 
   ::ng-deep path.cut {
-    stroke: #c0392b;
-    stroke-width: 3.2;
+    stroke: #3b6fd6;
+    stroke-width: 3;
   }
 
   /* While a card is dragged: the line it is level with another card on. */

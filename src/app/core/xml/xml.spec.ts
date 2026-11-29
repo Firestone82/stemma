@@ -47,6 +47,13 @@ describe('XML format', () => {
     expect(back.print?.lineBends).toEqual(lineBends);
   });
 
+  it('keeps where lines come into their cards, put there by hand', () => {
+    const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+    const lineEnds = { 'F2|I3': { side: 'left' as const, at: 0.5 }, 'F2|I4': { side: 'top' as const, at: 0.125 } };
+    const back = roundTrip({ ...doc, print: { ...DEFAULT_PRINT, ...doc.print, lineEnds } });
+    expect(back.print?.lineEnds).toEqual(lineEnds);
+  });
+
   it('keeps the gaps between cards widened by hand, and drops ones that make no sense', () => {
     const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
     const gaps = { 'I3|I4': 24, 'I9|I12': 10.5 };

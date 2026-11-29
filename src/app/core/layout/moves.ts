@@ -10,7 +10,8 @@
  * is checked: a card can be put on top of another, or a line led across one.
  */
 import { separate } from './lanes';
-import { CLEARANCE, crossing, reroute as routeLines } from './route';
+import { LineEnd, LineEndSide } from '../model/types';
+import { Arrive, CLEARANCE, crossing, reroute as routeLines } from './route';
 import { LayoutCard, LayoutLine, LayoutResult, LayoutUnion, Pt } from './types';
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.6;
@@ -277,6 +278,67 @@ export function applyMoves(layout: LayoutResult, moves: ReadonlyMap<string, Move
     y1 = Math.max(y1, c.y + c.h);
   }
   return { ...layout, cards, unions, lines: routed, bounds: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+}
+
+/** Which way a line runs into a card's side (see route's Arrive). */
+const ARRIVE: Record<LineEndSide, Arrive> = { left: 0, right: 1, top: 2, bottom: 3 };
+
+/** The point on a card's edge a line put there by hand comes into (see LineEnd). */
+export function endPoint(card: { x: number; y: number; w: number; h: number }, end: LineEnd): Pt {
+  const at = Math.min(1, Math.max(0, end.at));
+  switch (end.side) {
+    case 'top':
+      return { x: card.x + card.w * at, y: card.y };
+    case 'bottom':
+      return { x: card.x + card.w * at, y: card.y + card.h };
+    case 'left':
+      return { x: card.x, y: card.y + card.h * at };
+    case 'right':
+      return { x: card.x + card.w, y: card.y + card.h * at };
+  }
+}
+
+/** Where on a card's edge a point is, as a LineEnd: the side it is nearest to, and how far along it. */
+export function endAt(card: { x: number; y: number; w: number; h: number }, p: Pt): LineEnd {
+  const share = (v: number, from: number, len: number) => Math.min(1, Math.max(0, len ? (v - from) / len : 0.5));
+  // How far the point is from each side (the stretch of it, not the whole line it lies on).
+  const off = (v: number, lo: number, hi: number) => Math.max(lo - v, 0, v - hi);
+  const across = off(p.x, card.x, card.x + card.w);
+  const down = off(p.y, card.y, card.y + card.h);
+  const far = {
+    top: Math.hypot(across, p.y - card.y),
+    bottom: Math.hypot(across, p.y - (card.y + card.h)),
+    left: Math.hypot(p.x - card.x, down),
+    right: Math.hypot(p.x - (card.x + card.w), down),
+  };
+  const side = (Object.keys(far) as LineEndSide[]).reduce((a, b) => (far[b] < far[a] ? b : a));
+  return { side, at: side === 'top' || side === 'bottom' ? share(p.x, card.x, card.w) : share(p.y, card.y, card.h) };
+}
+
+/**
+ * The lines whose card end was put somewhere by hand (PrintSettings.lineEnds, by line key) led again to come
+ * into the card there: from the side it is on, by the shortest way clear of the other cards.
+ */
+export function applyEnds(layout: LayoutResult, ends: ReadonlyMap<string, LineEnd>, clearance?: number): LayoutResult {
+  const given = new Map<string, { end: Pt; arrive: Arrive }>();
+  for (const l of layout.lines) {
+    const e = ends.get(l.key);
+    if (!e) continue;
+    const last = l.points[l.points.length - 1];
+    const mine = layout.cards.filter((c) => c.personId === l.childId);
+    const child =
+      cardAt(mine, last) ?? mine.sort((p, q) => Math.hypot(p.x + p.w / 2 - last.x, p.y - last.y) - Math.hypot(q.x + q.w / 2 - last.x, q.y - last.y))[0];
+    if (!child) continue;
+    const end = endPoint(child, e);
+    const prev = l.points[l.points.length - 2];
+    // Already in there, the right way: as it is.
+    const into = prev && (e.side === 'top' || e.side === 'bottom' ? upright(prev, last) : level(prev, last));
+    if (same(end, last) && into) continue;
+    given.set(l.key, { end, arrive: ARRIVE[e.side] });
+  }
+  if (!given.size) return layout;
+  const lines = routeLines(layout.lines, new Set(given.keys()), layout.cards, layout.placeholders, clearance, layout.unions, given);
+  return { ...layout, lines };
 }
 
 /**

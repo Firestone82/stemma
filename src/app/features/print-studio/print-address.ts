@@ -67,6 +67,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   titleAnchor: true,
   moves: false,
   lineBends: false,
+  lineEnds: false,
   gaps: true,
   added: true,
   omitted: false,

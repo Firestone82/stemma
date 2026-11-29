@@ -39,6 +39,9 @@ const DIRS = [
 ] as const;
 const DOWN = 2;
 
+/** Which way a line runs into its card: 0 rightwards (into its left side), 1 leftwards, 2 down (into its top, the usual), 3 up. */
+export type Arrive = 0 | 1 | 2 | 3;
+
 const boxOf = (c: { x: number; y: number; w: number; h: number }, pad: number): Box => ({
   x0: c.x - pad,
   y0: c.y - pad,
@@ -133,7 +136,7 @@ function withLanes(values: number[], clearance = CLEARANCE): number[] {
 }
 
 /**
- * The shortest straight-runs route from `from` (leaving downwards) to `to` (arriving from above) round the
+ * The shortest straight-runs route from `from` (leaving downwards) to `to` (arriving from above, or `arrive`) round the
  * `blocks`, or undefined where there is none. `drawn` are stretches that cost little. `branches` are the lines
  * of brothers and sisters from the same start: the route may branch off any of them (but the stretch into their
  * card), and then runs along it from the start to where it branches off, so the two are drawn as one line.
@@ -147,9 +150,10 @@ export function route(
   stub = CLEARANCE + 3,
   branches: readonly (readonly Pt[])[] = [],
   others: readonly [Pt, Pt][] = [],
+  arrive: Arrive = DOWN,
 ): Pt[] | undefined {
   const a: Pt = { x: from.x, y: from.y + stub };
-  const z: Pt = { x: to.x, y: to.y - stub };
+  const z: Pt = { x: to.x - DIRS[arrive].dx * stub, y: to.y - DIRS[arrive].dy * stub };
   if (blocks.some((b) => inside(b, z.x, z.y))) return undefined;
   const fromStart = !blocks.some((b) => inside(b, a.x, a.y));
   const trunks = branches.filter((b) => b.length > 2 && Math.abs(b[0].x - from.x) < 0.01 && Math.abs(b[0].y - from.y) < 0.01);
@@ -254,7 +258,7 @@ export function route(
     const cell = (s - d) / 4;
     const i = cell % nx;
     const j = (cell - i) / nx;
-    if (i === goal.i && j === goal.j && d === DOWN) {
+    if (i === goal.i && j === goal.j && d === arrive) {
       found = s;
       break;
     }
@@ -327,7 +331,8 @@ export function crosses(points: readonly Pt[], blocks: readonly Box[]): boolean 
 /**
  * The lines of `lines` listed in `again` (by key), led from their start to their child by the shortest way
  * clear of every card but their child's and (for a lone parent) the parent's own; any other line is as it was.
- * A line for which no way round is found goes plainly down, across and down.
+ * A line for which no way round is found goes plainly down, across and down. A line in `ends` comes into its
+ * card where that says, running in as it says (see applyEnds), and not in the middle of the card's top.
  */
 export function reroute(
   lines: readonly LayoutLine[],
@@ -336,6 +341,7 @@ export function reroute(
   placeholders: readonly LayoutPlaceholder[] = [],
   clearance = CLEARANCE,
   unions: readonly LayoutUnion[] = [],
+  ends: ReadonlyMap<string, { end: Pt; arrive: Arrive }> = new Map(),
 ): LayoutLine[] {
   const stub = clearance + 3;
   const things = [...cards, ...placeholders];
@@ -367,7 +373,9 @@ export function reroute(
     const child = cards
       .filter((c) => c.personId === l.childId)
       .sort((p, q) => Math.hypot(p.x + p.w / 2 - last.x, p.y - last.y) - Math.hypot(q.x + q.w / 2 - last.x, q.y - last.y))[0];
-    const end = child && child.y > start.y + stub ? { x: child.x + child.w / 2, y: child.y } : last;
+    const given = ends.get(l.key);
+    const arrive = given?.arrive ?? DOWN;
+    const end = given ? given.end : child && child.y > start.y + stub ? { x: child.x + child.w / 2, y: child.y } : last;
     const pad = clearance;
     // The cards at the line's two ends (the child's, and the parents' beside their marker) are kept clear of
     // without the margin: a marker between two partners may have less room than two margins round it.
@@ -389,7 +397,9 @@ export function reroute(
     // The cards at the two ends stand in the way sideways too: a line leaves one from its foot and enters the other from above.
     // Where no way round is found, plainly down, across and down again: never the old route stretched to the new place.
     const points =
-      route(start, end, near(WINDOW), family, stub, trunks, others) ?? route(start, end, near(1e5), family, stub, trunks, others) ?? plain(start, end, stub);
+      route(start, end, near(WINDOW), family, stub, trunks, others, arrive) ??
+      route(start, end, near(1e5), family, stub, trunks, others, arrive) ??
+      (arrive === DOWN ? plain(start, end, stub) : plainInto(start, end, stub, arrive));
     const redoneLine = { ...l, points };
     redone.set(l.key, redoneLine);
     note(redoneLine);
@@ -401,6 +411,14 @@ export function reroute(
 function plain(from: Pt, to: Pt, stub: number): Pt[] {
   const y = from.y + stub <= to.y - stub ? (from.y + to.y) / 2 : to.y - stub;
   return simplify([from, { x: from.x, y: Math.max(y, from.y + stub) }, { x: to.x, y: Math.max(y, from.y + stub) }, to]);
+}
+
+/** Down from the start, then across or down to just outside the card, and in: the way into a side when there is no way round. */
+function plainInto(from: Pt, to: Pt, stub: number, arrive: Arrive): Pt[] {
+  const out = { x: to.x - DIRS[arrive].dx * stub, y: to.y - DIRS[arrive].dy * stub };
+  const down = { x: from.x, y: from.y + stub };
+  const corner = arrive === 3 ? { x: out.x, y: down.y } : { x: down.x, y: out.y };
+  return simplify([from, down, corner, out, to]);
 }
 
 function length(points: readonly Pt[]): number {
