@@ -1,0 +1,132 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DECORATION_KINDS, DecorationKind, DecorationPlace } from '../../../core/model/types';
+import { MOTIFS } from '../../../core/poster/decoration-motifs';
+import { I18n } from '../../../i18n/i18n';
+import { DECORATION_LABELS, DecorationBox, toPlace } from '../decoration-boxes/decoration-boxes';
+import { PrintModel } from '../print-model';
+
+/** About how big the menu is, to keep it on the screen. */
+const MENU_W = 280;
+const MENU_H = 260;
+
+/** How big a new ornament is, as a share of the page's shorter side. */
+const NEW_SIZE: Readonly<Record<DecorationKind, number>> = { bough: 0.3, trail: 0.11, sprig: 0.2, spray: 0.08 };
+/** How near the border (a share of the page's shorter side) a new ornament that can grow out of it is put onto it. */
+const NEW_ROOT_SNAP = 0.08;
+
+/**
+ * The menus of the page's ornaments in the print studio: an ornament's own (mirror it, stand it on the border or
+ * let it stand free, remove it), and the page's, where nothing else is under a right click (add an ornament there).
+ * Any change keeps the ornaments as placed by hand (PrintSettings.decorations), until the page is let place them again.
+ */
+@Component({
+  selector: 'stemma-decoration-menu',
+  templateUrl: './decoration-menu.html',
+  styleUrl: './decoration-menu.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:pointerdown)': 'onPointerDown($event)', '(document:keydown.escape)': 'close()' },
+})
+export class DecorationMenu {
+  private readonly model = inject(PrintModel);
+  protected readonly t = inject(I18n).t;
+
+  /** The menu open: an ornament's (by its place in the list) or the page's (where it was asked for, as shares of the page). */
+  protected readonly open = signal<{ x: number; y: number; index?: number; at?: { x: number; y: number } } | null>(null);
+  protected readonly kinds = DECORATION_KINDS;
+  protected readonly labels = DECORATION_LABELS;
+
+  isOpen(): boolean {
+    return !!this.open();
+  }
+
+  openItem(at: { index: number; x: number; y: number }): void {
+    this.open.set({ ...this.onScreen(at), index: at.index });
+  }
+
+  openPage(at: { x: number; y: number; at: { x: number; y: number } }): void {
+    this.open.set({ ...this.onScreen(at), at: at.at });
+  }
+
+  close(): void {
+    this.open.set(null);
+  }
+
+  private onScreen(at: { x: number; y: number }): { x: number; y: number } {
+    return { x: Math.max(8, Math.min(at.x, window.innerWidth - MENU_W - 8)), y: Math.max(8, Math.min(at.y, window.innerHeight - MENU_H - 8)) };
+  }
+
+  /** The ornament the menu is for. */
+  protected readonly item = computed(() => {
+    const index = this.open()?.index;
+    return index === undefined ? undefined : this.items()[index];
+  });
+  protected readonly canRoot = computed(() => {
+    const item = this.item();
+    return !!item && !!MOTIFS[item.kind].root;
+  });
+  /** Ornaments placed by hand (not by the page itself): they can be let go of. */
+  protected readonly placedByHand = computed(() => !!this.model.settings().decorations);
+
+  private items(): readonly DecorationBox[] {
+    return this.model.poster()?.decorations ?? [];
+  }
+
+  private keep(list: DecorationPlace[]): void {
+    this.close();
+    this.model.set({ decorations: list, showDecorations: true });
+  }
+
+  protected mirror(): void {
+    const index = this.open()?.index;
+    this.keep(this.items().map((d, i) => toPlace(i === index ? { ...d, flip: !d.flip } : d)));
+  }
+
+  protected toggleRoot(): void {
+    const index = this.open()?.index;
+    this.keep(this.items().map((d, i) => toPlace(i === index ? { ...d, rooted: !d.rooted } : d)));
+  }
+
+  protected remove(): void {
+    const index = this.open()?.index;
+    this.keep(this.items().filter((_, i) => i !== index).map(toPlace));
+  }
+
+  /** The page places the ornaments by itself again. */
+  protected reset(): void {
+    this.close();
+    this.model.set({ decorations: undefined });
+  }
+
+  /** An ornament of this kind added with its middle where the menu was asked for; near the border it grows from, on it. */
+  protected add(kind: DecorationKind): void {
+    const at = this.open()?.at;
+    const poster = this.model.poster();
+    if (!at || !poster) return;
+    const short = Math.min(poster.width, poster.height);
+    const size = NEW_SIZE[kind];
+    const motif = MOTIFS[kind];
+    const h = (size * short) / poster.height;
+    const w = ((motif.w / motif.h) * size * short) / poster.width;
+    const border = poster.border;
+    const near = (gap: number, across: number) => Math.abs(gap) * across < NEW_ROOT_SNAP * short;
+    let place: DecorationPlace = { kind, x: at.x - w / 2, y: at.y - h / 2, size };
+    if (motif.root === 'left') {
+      // A bough grows from whichever side of the page is nearer.
+      const right = at.x > border.x + border.w / 2;
+      if (right) place.flip = true;
+      if (near(right ? border.x + border.w - at.x : at.x - border.x, poster.width)) place.rooted = true;
+    } else if (motif.root === 'bottom') {
+      // Lean in towards the middle of the page.
+      if (kind === 'sprig' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
+      if (near(border.y + border.h - at.y, poster.height)) place.rooted = true;
+    }
+    place = { ...place, x: Math.min(1 - w, Math.max(0, place.x)), y: Math.min(1 - h, Math.max(0, place.y)) };
+    const list = (this.model.settings().showDecorations ? this.items() : []).map(toPlace);
+    this.keep([...list, toPlace({ ...place, w, h })]);
+  }
+
+  /** A press anywhere but in the menu closes it. */
+  protected onPointerDown(event: PointerEvent): void {
+    if (this.open() && !(event.target as Element | null)?.closest('.decoration-menu')) this.close();
+  }
+}

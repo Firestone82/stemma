@@ -35,6 +35,17 @@
     >
       <div class="lens" [style.transform]="lensTransform()">
         <div #sheet class="page"></div>
+        @if (decorations().length) {
+          <stemma-decoration-boxes
+            [items]="decorations()"
+            [border]="border()"
+            [pageWidth]="width()"
+            [pageHeight]="height()"
+            [page]="sheet"
+            (placed)="decorationsChange.emit($event)"
+            (menu)="decorationMenu.emit($event)"
+          />
+        }
         @for (b of boxes(); track b.which) {
           <div
             class="page-box legend-box"

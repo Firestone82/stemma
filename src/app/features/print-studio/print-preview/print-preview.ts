@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { Anchor, LegendBox, PrintSettings } from '../../../core/model/types';
+import { Anchor, DecorationPlace, LegendBox, PrintSettings } from '../../../core/model/types';
 import { NamesStyle, PosterResult } from '../../../core/poster/poster';
 import { CardGap, GAP_WIDEST, gapAt, gapBetween, gapKey } from '../../../core/layout/gaps';
 import { roundedPath } from '../../../core/layout/lines';
 import { addBend, removeBend } from '../../../core/layout/moves';
 import { I18n } from '../../../i18n/i18n';
 import { Icon } from '../../../shared/icon/icon';
+import { DecorationBox, DecorationBoxes } from '../decoration-boxes/decoration-boxes';
 
 /**
  * The page as it will print, on a light table. The SVG is placed in the page
@@ -20,7 +21,7 @@ import { Icon } from '../../../shared/icon/icon';
  */
 @Component({
   selector: 'stemma-print-preview',
-  imports: [Icon],
+  imports: [Icon, DecorationBoxes],
   templateUrl: './print-preview.html',
   styleUrl: './print-preview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +46,16 @@ export class PrintPreview {
   readonly boxMenu = output<{ x: number; y: number }>();
   /** A card's menu was asked for (right click, or a long press): the person's id, and where. */
   readonly cardMenu = output<{ personId: string; x: number; y: number }>();
+  /** The ornaments on the page, each in a box to move, resize or remove (PosterResult.decorations). */
+  readonly decorations = input<readonly DecorationBox[]>([]);
+  /** The line the ornaments grow out of (PosterResult.border). */
+  readonly border = input<LegendBox | null>(null);
+  /** The ornaments as they are to be kept, after one was moved, resized or removed. */
+  readonly decorationsChange = output<DecorationPlace[]>();
+  /** An ornament's menu was asked for (right click): which one, and where. */
+  readonly decorationMenu = output<{ index: number; x: number; y: number }>();
+  /** The menu of the page itself was asked for (a right click on nothing else): where, on the screen and as shares of the page. */
+  readonly pageMenu = output<{ x: number; y: number; at: { x: number; y: number } }>();
   /** How many cards have been moved by hand. */
   readonly moved = input(0);
   /** All of them back where the layout has them. */
@@ -1009,7 +1020,21 @@ export class PrintPreview {
     }
     if ((event.target as Element | null)?.closest('.page-box, .gap-bar')) return;
     // A bend put on a line by hand: taken off. A line: a bend put on it there. The room between two cards: that gap picked.
-    if (this.bendAt(event.clientX, event.clientY) || this.pickGap(event.clientX, event.clientY)) event.preventDefault();
+    if (this.bendAt(event.clientX, event.clientY) || this.pickGap(event.clientX, event.clientY)) {
+      event.preventDefault();
+      return;
+    }
+    this.openPageMenu(event);
+  }
+
+  /** Nothing else under a right click: the page's own menu (adding an ornament there). */
+  private openPageMenu(event: MouseEvent): void {
+    const page = this.sheet()?.nativeElement.getBoundingClientRect();
+    if (!page?.width || !page.height) return;
+    const at = { x: (event.clientX - page.left) / page.width, y: (event.clientY - page.top) / page.height };
+    if (at.x < 0 || at.y < 0 || at.x > 1 || at.y > 1) return;
+    event.preventDefault();
+    this.pageMenu.emit({ x: event.clientX, y: event.clientY, at });
   }
 
   /**

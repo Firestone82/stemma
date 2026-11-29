@@ -5,6 +5,7 @@ import { Scroll } from '../../shared/scroll/scroll';
 import { HistoryButtons } from '../top-bar/history-buttons/history-buttons';
 import { CardOptions } from './card-options/card-options';
 import { CentreOptions } from './centre-options/centre-options';
+import { DecorationMenu } from './decoration-menu/decoration-menu';
 import { NamesOptions } from './names-options/names-options';
 import { OutputActions } from './output-actions/output-actions';
 import { PaperOptions } from './paper-options/paper-options';
@@ -36,7 +37,20 @@ const MENU_H = 400;
  */
 @Component({
   selector: 'stemma-print-studio',
-  imports: [Scroll, Icon, HistoryButtons, PrintPreview, CentreOptions, ReachOptions, CardOptions, PaperOptions, TitleOptions, NamesOptions, OutputActions],
+  imports: [
+    Scroll,
+    Icon,
+    HistoryButtons,
+    PrintPreview,
+    CentreOptions,
+    ReachOptions,
+    CardOptions,
+    PaperOptions,
+    TitleOptions,
+    NamesOptions,
+    OutputActions,
+    DecorationMenu,
+  ],
   templateUrl: './print-studio.html',
   styleUrl: './print-studio.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +63,7 @@ export class PrintStudio {
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly previewPane = viewChild(PrintPreview);
+  private readonly decorationMenu = viewChild(DecorationMenu);
   private readonly bodySize = signal({ width: 0, height: 0 });
 
   /** How wide the page's column is: as wide as the page is at the full height, leaving the settings the rest. */
@@ -182,7 +197,15 @@ export class PrintStudio {
     this.model.omit(personId);
   }
 
+  /** The menus of a card and of the names' box closed: another menu opens. */
+  protected closeMenus(): void {
+    this.menu.set(null);
+    this.boxMenu.set(null);
+  }
+
   protected onEscape(): void {
+    // An ornament's menu closes by itself.
+    if (this.decorationMenu()?.isOpen()) return;
     if (this.menu() || this.boxMenu()) {
       this.menu.set(null);
       this.boxMenu.set(null);

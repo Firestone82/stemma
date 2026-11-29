@@ -1,0 +1,29 @@
+@if (open(); as m) {
+  @if (item(); as d) {
+    <div class="menu card-menu decoration-menu" role="menu" [attr.aria-label]="t('print.decoration.label')" [style.left.px]="m.x" [style.top.px]="m.y">
+      <p class="menu-title">{{ t(labels[d.kind]) }}</p>
+      <button type="button" class="menu-item" role="menuitem" (click)="mirror()">{{ t('print.decoration.mirror') }}</button>
+      @if (canRoot()) {
+        <button type="button" class="menu-item" role="menuitem" (click)="toggleRoot()">
+          {{ d.rooted ? t('print.decoration.unroot') : t('print.decoration.root') }}
+        </button>
+      }
+      <button type="button" class="menu-item" role="menuitem" (click)="remove()">{{ t('print.decoration.remove') }}</button>
+      @if (placedByHand()) {
+        <div class="menu-sep" role="separator"></div>
+        <button type="button" class="menu-item" role="menuitem" (click)="reset()">{{ t('print.decoration.reset') }}</button>
+      }
+    </div>
+  } @else if (m.at) {
+    <div class="menu card-menu decoration-menu" role="menu" [attr.aria-label]="t('print.decoration.add')" [style.left.px]="m.x" [style.top.px]="m.y">
+      <p class="menu-label">{{ t('print.decoration.add') }}</p>
+      @for (kind of kinds; track kind) {
+        <button type="button" class="menu-item" role="menuitem" (click)="add(kind)">{{ t(labels[kind]) }}</button>
+      }
+      @if (placedByHand()) {
+        <div class="menu-sep" role="separator"></div>
+        <button type="button" class="menu-item" role="menuitem" (click)="reset()">{{ t('print.decoration.reset') }}</button>
+      }
+    </div>
+  }
+}

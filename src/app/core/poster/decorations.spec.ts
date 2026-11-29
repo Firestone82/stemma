@@ -1,47 +1,95 @@
-import { drawBotanicalBorder } from './decoration-border';
-import { drawDecorations } from './decorations';
+import { autoDecorations, decorationPlaces, drawDecorations, placeDecorations, sprays } from './decorations';
 
 describe('poster decorations', () => {
   const page = { x: 0, y: 0, w: 600, h: 400 };
+  const cards = { count: 48, width: 80 };
 
-  it('decorates several separate gaps on a large tree with open branch linework', () => {
+  it('grows a bough from a side and a trailing branch and a sprig from the foot, each standing on the border', () => {
+    const placed = autoDecorations(page, [], [], [], cards);
+    expect(placed.map((d) => d.kind)).toEqual(['bough', 'trail', 'sprig']);
+    const [bough, trail, sprig] = placed;
+    expect(bough.flip ? bough.x + bough.w : bough.x).toBeCloseTo(bough.flip ? page.w : 0);
+    expect(trail.y + trail.h).toBeCloseTo(page.h);
+    expect(sprig.y + sprig.h).toBeCloseTo(page.h);
+    expect(placed.every((d) => d.rooted)).toBe(true);
+  });
+
+  it('keeps clear of the chart, the lettering and the frame’s ornaments', () => {
+    const chart = { x: 120, y: 60, w: 360, h: 280 };
+    const corners = [
+      { x: 0, y: 360, w: 40, h: 40 },
+      { x: 560, y: 360, w: 40, h: 40 },
+    ];
+    const overlaps = (a: typeof page, b: typeof page) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const placed = autoDecorations(page, [chart], [], corners, cards);
+    expect(placed.length).toBeGreaterThan(0);
+    for (const d of placed) for (const r of [chart, ...corners]) expect(overlaps(d, r)).toBe(false);
+  });
+
+  it('moves the bough to the clear side when a line is close to the other edge', () => {
+    const line = { x: 4, y: 0, w: 1, h: page.h };
+    const [bough] = autoDecorations(page, [line], [], [], cards);
+    expect(bough).toMatchObject({ kind: 'bough', flip: true });
+    expect(bough.x + bough.w).toBeCloseTo(page.w);
+  });
+
+  it('puts small sprays into several separate gaps on a large tree', () => {
     const wide = { ...page, w: 900 };
     const barriers = [120, 270, 420, 570, 720, 870].map((x) => ({ x, y: 160, w: 40, h: 80 }));
     const occupied = [{ ...wide, h: 160 }, { ...wide, y: 240, h: 160 }, ...barriers];
-    const svg = drawDecorations(wide, occupied, [], { count: 150, width: 30 });
-    const positions = [...svg.matchAll(/class="pp-decoration pp-decoration-ornament" transform="translate\(([\d.]+),([\d.]+)\)/g)];
-    const gaps = positions.map(([, x, y]) => {
-      expect(Number(y)).toBeGreaterThan(160);
-      expect(Number(y)).toBeLessThan(240);
-      expect(barriers.every((b) => Number(x) < b.x || Number(x) > b.x + b.w)).toBe(true);
-      return barriers.filter((b) => Number(x) > b.x).length;
+    const placed = sprays(wide, occupied, [], { count: 150, width: 30 });
+    const gaps = placed.map((d) => {
+      const x = d.x + d.w / 2;
+      expect(d.kind).toBe('spray');
+      expect(d.y + d.h / 2).toBeGreaterThan(160);
+      expect(d.y + d.h / 2).toBeLessThan(240);
+      expect(barriers.every((b) => x < b.x || x > b.x + b.w)).toBe(true);
+      return barriers.filter((b) => x > b.x).length;
     });
     expect([...gaps].sort()).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(svg).not.toMatch(/<circle|<image|<rect/);
   });
 
-  it('uses a faint watermark in a tight gap clear of the chart', () => {
-    const occupied = [
-      { ...page, w: 285 },
-      { ...page, x: 315, w: 285 },
+  it('falls back to sprays when nothing fits along the border', () => {
+    const hole = { x: 220, y: 120, w: 160, h: 160 };
+    const around = [
+      { ...page, h: hole.y },
+      { ...page, y: hole.y + hole.h, h: page.h - hole.y - hole.h },
+      { x: 0, y: 0, w: hole.x, h: page.h },
+      { x: hole.x + hole.w, y: 0, w: page.w - hole.x - hole.w, h: page.h },
     ];
-    const svg = drawDecorations(page, occupied, [], { count: 48, width: 80 });
-    expect(svg).toContain('pp-decoration-watermark');
-    expect(svg).not.toContain('pp-decoration-ornament');
+    const placed = autoDecorations(page, around, [], [], cards);
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.every((d) => d.kind === 'spray' && !d.rooted)).toBe(true);
   });
 
   it('omits all decoration when cards and lines occupy the page', () => {
-    expect(drawBotanicalBorder(page, [page], [])).toBe('');
-    expect(drawDecorations(page, [page], [], { count: 48, width: 80 })).toBe('');
+    expect(autoDecorations(page, [page], [], [], cards)).toEqual([]);
   });
 
-  it('moves the border branch to the clear side when a line is close to the other edge', () => {
-    const line = { x: 4, y: 0, w: 1, h: page.h };
-    const svg = drawBotanicalBorder(page, [line], []);
-    expect(svg).toMatch(/data-decoration="edge-branch" transform="translate\(600,[\d.]+\) scale\(-/);
+  it('keeps ornaments placed by hand as shares of the page, and stands those on the border on it', () => {
+    const border = { x: 20, y: 20, w: 560, h: 360 };
+    const [sprig, bough] = placeDecorations(
+      [
+        { kind: 'sprig', x: 0.3, y: 0.1, size: 0.25, rooted: true },
+        { kind: 'bough', x: 0.5, y: 0.2, size: 0.5, rooted: true, flip: true },
+      ],
+      { w: 600, h: 400 },
+      border,
+    );
+    expect(sprig.h).toBeCloseTo(100);
+    expect(sprig.x).toBeCloseTo(180);
+    expect(sprig.y + sprig.h).toBeCloseTo(380);
+    expect(bough.x + bough.w).toBeCloseTo(580);
+    expect(decorationPlaces([sprig], { w: 600, h: 400 })[0]).toMatchObject({ kind: 'sprig', size: 0.25, rooted: true });
   });
 
-  it('omits the watermark when there is no room clear of page lettering', () => {
-    expect(drawDecorations(page, [page], [page], { count: 48, width: 80 })).toBe('');
+  it('draws line work only, mirrored where asked, each marked with its place in the list', () => {
+    const svg = drawDecorations([
+      { kind: 'trail', x: 10, y: 20, w: 274, h: 66, flip: true, rooted: true },
+      { kind: 'sprig', x: 0, y: 0, w: 160, h: 180, flip: false, rooted: true },
+    ]);
+    expect(svg).toContain('data-decoration="0" data-kind="trail" transform="translate(284,20) scale(-1,1)"');
+    expect(svg).toContain('data-decoration="1" data-kind="sprig"');
+    expect(svg).not.toMatch(/<image|<rect/);
   });
 });

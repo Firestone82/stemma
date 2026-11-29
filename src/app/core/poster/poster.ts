@@ -21,9 +21,20 @@ import { initials, nameUnknown } from '../model/names';
 import { isBrokenUp, relationshipStatus } from '../model/relationship';
 import { birthSurname, birthSurnameUnknown } from '../model/surnames';
 import { TreeIndex } from '../model/tree-index';
-import { Anchor, DEFAULT_PRINT, LEGEND_GAP_CM, LETTERING_CM, LINE_HEIGHT, PrintSettings, TreeDocument, anchorShares, effectivePrint } from '../model/types';
-import { drawBotanicalBorder } from './decoration-border';
-import { drawDecorations } from './decorations';
+import {
+  Anchor,
+  DEFAULT_PRINT,
+  DecorationPlace,
+  LegendBox,
+  LEGEND_GAP_CM,
+  LETTERING_CM,
+  LINE_HEIGHT,
+  PrintSettings,
+  TreeDocument,
+  anchorShares,
+  effectivePrint,
+} from '../model/types';
+import { PlacedDecoration, autoDecorations, decorationPlaces, drawDecorations, placeDecorations } from './decorations';
 import { GOLD, LETTERING, MARGIN, SERIF, heritage, palette, tinctures } from './heritage';
 import { drawMark } from './marks';
 import { PX_PER_MM, paperSize } from './paper';
@@ -104,6 +115,13 @@ export interface PosterResult {
    * shares of the page's width and height (none without a frame): where the names held in a corner are put.
    */
   cornerClear: { x: number; y: number };
+  /** The line ornaments grow out of (the frame's inner rule, or the margin), as shares of the page. */
+  border: LegendBox;
+  /**
+   * The ornaments on the page, as they are kept (see PrintSettings.decorations), each with its width and height as
+   * shares of the page; in the order they are drawn (`data-decoration` in the SVG). Empty without decorations.
+   */
+  decorations: (DecorationPlace & { w: number; h: number })[];
   /** Everyone on the page, by id. */
   shown: string[];
   /** The size of a card in the layout's units (what PrintSettings.moves is measured in). */
@@ -886,16 +904,21 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
   const chartY = n(chart.y + fitted.y);
   const chartScale = n(s);
   let decorations = '';
+  let ornaments: PlacedDecoration[] = [];
+  const border = heritage.border(ctx, settings.showFrame);
   if (settings.showDecorations) {
-    const scale = Number(chartScale);
-    const occupied = decorationObstacles(layout, frames, unionLabels, { x: Number(chartX), y: Number(chartY) }, scale, markScale, weight);
-    const lettering = [titleRect, legendRect].filter((r): r is Rect => !!r);
-    decorations =
-      drawBotanicalBorder(heritage.decorationArea(ctx), occupied, lettering) ||
-      drawDecorations({ x: margin, y: margin, w: W - margin * 2, h: H - margin * 2 }, occupied, lettering, {
+    if (settings.decorations) {
+      ornaments = placeDecorations(settings.decorations, { w: W, h: H }, border);
+    } else {
+      const scale = Number(chartScale);
+      const occupied = decorationObstacles(layout, frames, unionLabels, { x: Number(chartX), y: Number(chartY) }, scale, markScale, weight);
+      const lettering = [titleRect, legendRect].filter((r): r is Rect => !!r);
+      ornaments = autoDecorations(border, occupied, lettering, settings.showFrame ? heritage.frameOrnaments(ctx) : [], {
         count: layout.cards.length,
         width: design.width * scale,
       });
+    }
+    decorations = drawDecorations(ornaments);
   }
   const body = [
     heritage.background(ctx, settings.showFrame),
@@ -961,6 +984,10 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
     },
     title: titleRect && paper ? { x: titleRect.x / W, y: titleRect.y / H, w: titleRect.w / W, h: titleRect.h / H, free: titleFree } : undefined,
     inner: { x: margin / W, y: margin / H, w: 1 - (2 * margin) / W, h: 1 - (2 * margin) / H },
+    border: { x: border.x / W, y: border.y / H, w: border.w / W, h: border.h / H },
+    decorations: settings.showDecorations
+      ? decorationPlaces(ornaments, { w: W, h: H }).map((place, i) => ({ ...place, w: ornaments[i].w / W, h: ornaments[i].h / H }))
+      : [],
     cornerClear: settings.showFrame && settings.legendFrameClear ? { x: heritage.cornerClear(ctx) / W, y: heritage.cornerClear(ctx) / H } : { x: 0, y: 0 },
     shown: doc.people.map((p) => p.id),
     cardUnits: { w: design.width, h: design.height },

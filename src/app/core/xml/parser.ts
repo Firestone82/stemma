@@ -8,6 +8,9 @@ import {
   DateStyle,
   ChildRelation,
   DEFAULT_PRINT,
+  DECORATION_KINDS,
+  DecorationKind,
+  DecorationPlace,
   LEGEND_GAP_MAX,
   LETTERING_CM,
   DEFAULT_VIEW,
@@ -206,6 +209,7 @@ const KNOWN = {
       'showLegend',
       'showFrame',
       'showDecorations',
+      'decorations',
       'showHidden',
       'legendBox',
       'tiles',
@@ -529,6 +533,8 @@ class Reader {
     if (flipped.length) print.flipped = flipped;
     const box = parseLegendBox(el.getAttribute('legendBox'));
     if (box) print.legendBox = box;
+    const decorations = parseDecorations(el.getAttribute('decorations'));
+    if (decorations) print.decorations = decorations;
     const tiles = el.getAttribute('tiles')?.trim();
     if (tiles) print.tiles = tiles;
     if (boolAttr(el, 'tilesBorderless', false)) print.tilesBorderless = true;
@@ -933,3 +939,27 @@ export function parseLegendBox(text: string | null): LegendBox | undefined {
   const c = (v: number) => Math.min(1, Math.max(0, v));
   return { x: c(x), y: c(y), w: Math.min(c(w), 1 - c(x)), h: Math.min(c(h), 1 - c(y)) };
 }
+
+/**
+ * "bough:0.012,0.4,0.31,r sprig:0.8,0.71,0.2,fr": ornaments placed by hand, each its drawing, its corner and height
+ * (see DecorationPlace) and its flags (f: mirrored, r: on the border); "none" for none at all.
+ */
+export function parseDecorations(text: string | null): DecorationPlace[] | undefined {
+  if (text === null) return undefined;
+  const out: DecorationPlace[] = [];
+  for (const part of text.trim().split(/\s+/)) {
+    const cut = part.indexOf(':');
+    const kind = part.slice(0, cut) as DecorationKind;
+    if (cut <= 0 || !DECORATION_KINDS.includes(kind)) continue;
+    const [xs, ys, sizes, flags = ''] = part.slice(cut + 1).split(',');
+    const [x, y, size] = [xs, ys, sizes].map(Number);
+    if (![x, y, size].every(Number.isFinite) || size <= 0) continue;
+    const place: DecorationPlace = { kind, x: clamp01(x), y: clamp01(y), size: Math.min(1, size) };
+    if (flags.includes('f')) place.flip = true;
+    if (flags.includes('r')) place.rooted = true;
+    out.push(place);
+  }
+  return out.length || text.trim() === 'none' ? out : undefined;
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));

@@ -33,6 +33,11 @@
         [popOutFailed]="preview.failed()"
         (popOut)="preview.open()"
         (boxMenu)="openBoxMenu($event)"
+        [decorations]="model.poster()?.decorations ?? []"
+        [border]="model.poster()?.border ?? null"
+        (decorationsChange)="model.set({ decorations: $event })"
+        (decorationMenu)="closeMenus(); decorationMenu.openItem($event)"
+        (pageMenu)="closeMenus(); decorationMenu.openPage($event)"
         (cardMenu)="openMenu($event)"
         (restore)="model.restoreOmitted()"
         [legend]="model.poster()?.legend ?? null"
@@ -122,3 +127,4 @@
     </button>
   </div>
 }
+<stemma-decoration-menu #decorationMenu />

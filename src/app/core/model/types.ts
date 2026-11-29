@@ -319,6 +319,11 @@ export interface PrintSettings extends CardSettings {
   showFrame: boolean;
   /** Botanical ornaments in the open areas of the printed page. */
   showDecorations: boolean;
+  /**
+   * The ornaments placed by hand (moved, mirrored, removed or added from the page's menu), in place of the ones the
+   * page finds room for by itself. An empty list: none at all. Placed by the page when not set.
+   */
+  decorations?: readonly DecorationPlace[];
   /** People hidden from prints are printed all the same. */
   showHidden: boolean;
   /**
@@ -403,6 +408,29 @@ export function anchorShares(anchor: Anchor): { x: number; y: number } {
     x: anchor.endsWith('left') ? 0 : anchor.endsWith('right') ? 1 : 0.5,
     y: anchor.startsWith('top') ? 0 : anchor.startsWith('bottom') ? 1 : 0.5,
   };
+}
+
+/** The drawings a page can be decorated with (see core/poster/decoration-motifs.ts). */
+export type DecorationKind = 'bough' | 'trail' | 'sprig' | 'spray';
+
+export const DECORATION_KINDS: readonly DecorationKind[] = ['bough', 'trail', 'sprig', 'spray'];
+
+/**
+ * An ornament on the printed page: its top left corner as shares of the page's width and height, and its height
+ * as a share of the page's shorter side (its width follows from the drawing).
+ */
+export interface DecorationPlace {
+  kind: DecorationKind;
+  x: number;
+  y: number;
+  size: number;
+  /** Drawn the other way round, left for right: a bough then grows from the right-hand border. */
+  flip?: boolean;
+  /**
+   * It grows out of the border (the frame, or the margin without one): the side it grows from stands on the
+   * border wherever the border is, whatever the paper; `x` or `y` across that side is then not used.
+   */
+  rooted?: boolean;
 }
 
 /** A box on the printed page, its corner and size as shares (0 to 1) of the page's width and height. */
