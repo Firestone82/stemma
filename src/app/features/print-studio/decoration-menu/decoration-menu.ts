@@ -88,7 +88,11 @@ export class DecorationMenu {
 
   protected remove(): void {
     const index = this.open()?.index;
-    this.keep(this.items().filter((_, i) => i !== index).map(toPlace));
+    this.keep(
+      this.items()
+        .filter((_, i) => i !== index)
+        .map(toPlace),
+    );
   }
 
   /** The page places the ornaments by itself again. */
@@ -120,7 +124,7 @@ export class DecorationMenu {
       if (kind === 'sprig' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
       if (near(border.y + border.h - at.y, poster.height)) place.rooted = true;
     }
-    place = { ...place, x: Math.min(1 - w, Math.max(0, place.x)), y: Math.min(1 - h, Math.max(0, place.y)) };
+    place = { ...place, x: Math.min(border.x + border.w - w, Math.max(border.x, place.x)), y: Math.min(border.y + border.h - h, Math.max(border.y, place.y)) };
     const list = (this.model.settings().showDecorations ? this.items() : []).map(toPlace);
     this.keep([...list, toPlace({ ...place, w, h })]);
   }
