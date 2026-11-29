@@ -1,4 +1,4 @@
-import { CardSettings, Extensions, Family, LifeEvent, PartInfo, Person, PrintSettings, Reach, TreeDocument } from '../model/types';
+import { CardSettings, DecorationPlace, Extensions, Family, LifeEvent, PartInfo, Person, PrintSettings, Reach, TreeDocument } from '../model/types';
 import { CURRENT_FORMAT, GENERATOR, ROOT_ELEMENT, XML_NAMESPACE, formatVersionString } from './format';
 import { Attrs, XmlWriter } from './xml-writer';
 
@@ -276,6 +276,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['titleSize', p.titleSize ? String(Math.round(p.titleSize * 100) / 100) : undefined],
     ['legendSize', p.legendSize ? String(Math.round(p.legendSize * 100) / 100) : undefined],
     ['legendGap', p.legendGap !== undefined ? String(Math.round(p.legendGap * 100) / 100) : undefined],
+    ['decorations', p.decorations ? writeDecorations(p.decorations) : undefined],
     ['legendBox', p.legendBox ? [p.legendBox.x, p.legendBox.y, p.legendBox.w, p.legendBox.h].map((v) => Number(v.toFixed(4))).join(' ') : undefined],
     ...extAttrs(p.ext),
   ];
@@ -318,4 +319,11 @@ function extAttrs(ext: Extensions | undefined): Attrs {
 
 function extElements(w: XmlWriter, ext: Extensions | undefined): void {
   for (const xml of ext?.elements ?? []) w.raw(xml);
+}
+
+/** Ornaments placed by hand, as parseDecorations reads them. */
+export function writeDecorations(list: readonly DecorationPlace[]): string {
+  if (!list.length) return 'none';
+  const v = (x: number) => Number(x.toFixed(4));
+  return list.map((d) => `${d.kind}:${v(d.x)},${v(d.y)},${v(d.size)}${d.flip || d.rooted ? ',' + (d.flip ? 'f' : '') + (d.rooted ? 'r' : '') : ''}`).join(' ');
 }

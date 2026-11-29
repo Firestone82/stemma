@@ -184,6 +184,25 @@ describe('XML format', () => {
       expect(roundTrip(doc)).toEqual(doc);
     });
 
+    it('round-trips decorations placed by hand, and none at all', () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.print = {
+        ...DEFAULT_PRINT,
+        showDecorations: true,
+        decorations: [
+          { kind: 'bough', x: 0.0123, y: 0.4, size: 0.31, rooted: true, flip: true },
+          { kind: 'spray', x: 0.5, y: 0.25, size: 0.06 },
+        ],
+      };
+      const xml = serializeTree(doc);
+      expect(xml).toContain('decorations="bough:0.0123,0.4,0.31,fr spray:0.5,0.25,0.06"');
+      expect(roundTrip(doc)).toEqual(doc);
+      const none = { ...doc, print: { ...doc.print, decorations: [] } };
+      expect(serializeTree(none)).toContain('decorations="none"');
+      expect(roundTrip(none).print?.decorations).toEqual([]);
+      expect(roundTrip({ ...doc, print: { ...doc.print, decorations: undefined } }).print?.decorations).toBeUndefined();
+    });
+
     it('round-trips how the families of a print are arranged, written only where it is not as it comes', () => {
       const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
       doc.print = { ...DEFAULT_PRINT, tight: true, fill: true, stackCouples: true, amidPartners: false };

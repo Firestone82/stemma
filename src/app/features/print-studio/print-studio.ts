@@ -5,6 +5,7 @@ import { Scroll } from '../../shared/scroll/scroll';
 import { HistoryButtons } from '../top-bar/history-buttons/history-buttons';
 import { CardOptions } from './card-options/card-options';
 import { CentreOptions } from './centre-options/centre-options';
+import { DecorationMenu } from './decoration-menu/decoration-menu';
 import { NamesOptions } from './names-options/names-options';
 import { OutputActions } from './output-actions/output-actions';
 import { PaperOptions } from './paper-options/paper-options';
@@ -47,6 +48,7 @@ const PREVIEW_PAD_Y = 24 + 14 + 12 + 22;
     TitleOptions,
     NamesOptions,
     OutputActions,
+    DecorationMenu,
   ],
   templateUrl: './print-studio.html',
   styleUrl: './print-studio.scss',
@@ -60,6 +62,7 @@ export class PrintStudio {
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly previewPane = viewChild(PrintPreview);
+  private readonly decorationMenu = viewChild(DecorationMenu);
   private readonly bodySize = signal({ width: 0, height: 0 });
 
   /** How wide the page's column is: as wide as the page is at the full height, leaving the settings the rest. */
@@ -93,10 +96,24 @@ export class PrintStudio {
   /** The menu of a line in the page (right click): its bends, where it comes into its card, leaving out who hangs on it. */
   protected readonly lineMenu = signal<LineMenuAsk | null>(null);
 
-  private closeMenus(): void {
+  /** Every menu on the page closed: another one opens, or a press fell outside them. */
+  protected closeMenus(): void {
     this.menu.set(null);
     this.boxMenu.set(null);
     this.lineMenu.set(null);
+    this.decorationMenu()?.close();
+  }
+
+  /** An ornament's menu (right click on it). */
+  protected openDecorationMenu(at: { index: number; x: number; y: number }): void {
+    this.closeMenus();
+    this.decorationMenu()?.openItem(at);
+  }
+
+  /** The page's own menu (right click on nothing else): adding an ornament there. */
+  protected openPageMenu(at: { x: number; y: number; at: { x: number; y: number } }): void {
+    this.closeMenus();
+    this.decorationMenu()?.openPage(at);
   }
 
   protected openBoxMenu(at: { x: number; y: number }): void {
@@ -241,7 +258,7 @@ export class PrintStudio {
   }
 
   protected onEscape(): void {
-    if (this.menu() || this.boxMenu() || this.lineMenu()) {
+    if (this.menu() || this.boxMenu() || this.lineMenu() || this.decorationMenu()?.isOpen()) {
       this.closeMenus();
       return;
     }

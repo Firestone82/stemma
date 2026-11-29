@@ -1,26 +1,90 @@
-import { Pt } from '../layout/types';
+import { DecorationKind, DecorationPlace } from '../model/types';
+import { MOTIFS, rootSide } from './decoration-motifs';
 import { palette } from './heritage';
 import { Rect } from './poster-types';
 import { el, n } from './svg';
 
-interface Decoration extends Pt {
-  radius: number;
+/** An ornament where it is drawn on the page, in the page's units. */
+export interface PlacedDecoration extends Rect {
+  kind: DecorationKind;
+  flip: boolean;
+  rooted: boolean;
 }
 
-const rotations = [-12, 25, -9, -30, 14, 18, 22];
+/**
+ * Where ornaments go by themselves: a bough growing in from a side of the page and, along its foot, a trailing
+ * branch and a sprig, each out of the border and clear of the chart, the lettering and the frame's ornaments. When
+ * none of those fits, small sprays in the widest gaps the chart leaves.
+ */
+export function autoDecorations(
+  border: Rect,
+  occupied: readonly Rect[],
+  lettering: readonly Rect[],
+  reserved: readonly Rect[],
+  cards: { count: number; width: number },
+): PlacedDecoration[] {
+  const short = Math.min(border.w, border.h);
+  if (short <= 0) return [];
+  const stops = [0, 1, 0.5, 0.25, 0.75, 0.125, 0.875, 0.375, 0.625, 0.0625, 0.1875, 0.3125, 0.4375, 0.5625, 0.6875, 0.8125, 0.9375];
+  const obstacles = [...occupied, ...lettering, ...reserved];
+  const placed: PlacedDecoration[] = [];
+  const fits = (box: Rect) => {
+    const inside =
+      box.x >= border.x - 0.5 && box.y >= border.y - 0.5 && box.x + box.w <= border.x + border.w + 0.5 && box.y + box.h <= border.y + border.h + 0.5;
+    if (!inside) return false;
+    const buffer = short * 0.012;
+    const padded = { x: box.x - buffer, y: box.y - buffer, w: box.w + buffer * 2, h: box.h + buffer * 2 };
+    return !obstacles.some((r) => overlaps(padded, r)) && !placed.some((r) => overlaps(padded, r));
+  };
+  /** The biggest of these that fits, standing on the border. */
+  const best = (kind: DecorationKind, fractions: readonly number[], at: (w: number, h: number, stop: number) => { box: Rect; flip: boolean }[]) => {
+    const motif = MOTIFS[kind];
+    for (const fraction of fractions) {
+      const h = fraction * short;
+      const w = (motif.w / motif.h) * h;
+      for (const stop of stops) {
+        for (const { box, flip } of at(w, h, stop)) {
+          if (fits(box)) return { ...box, kind, flip, rooted: true };
+        }
+      }
+    }
+    return undefined;
+  };
+  const bough = best('bough', [0.42, 0.34, 0.27, 0.2, 0.15], (w, h, stop) => {
+    const y = border.y + (border.h - h) * (0.12 + stop * 0.88);
+    return [
+      { box: { x: border.x, y, w, h }, flip: false },
+      { box: { x: border.x + border.w - w, y, w, h }, flip: true },
+    ];
+  });
+  if (bough) placed.push(bough);
+  const foot = (w: number, h: number, stop: number) => ({ x: border.x + (border.w - w) * stop, y: border.y + border.h - h, w, h });
+  // The trailing branch rises away from its corner; the sprig leans in towards the middle of the page.
+  // Its width a share of the shorter side, as for the others its height.
+  const trail = best(
+    'trail',
+    [0.59, 0.46, 0.34, 0.26, 0.19].map((f) => (f * MOTIFS.trail.h) / MOTIFS.trail.w),
+    (w, h, stop) => [{ box: foot(w, h, stop), flip: stop > 0.5 }],
+  );
+  if (trail) placed.push(trail);
+  const sprig = best('sprig', [0.3, 0.24, 0.19, 0.15, 0.12], (w, h, stop) => [{ box: foot(w, h, stop), flip: stop < 0.5 }]);
+  if (sprig) placed.push(sprig);
+  return placed.length ? placed : sprays(border, occupied, lettering, cards);
+}
 
-/** Place small botanical accents in the gaps left by the final chart and lettering. */
-export function drawDecorations(area: Rect, occupied: readonly Rect[], lettering: readonly Rect[], cards: { count: number; width: number }): string {
+const SPRAY_LIMIT = 7;
+
+/** Small sprays in the gaps left by the chart and the lettering, the widest gaps first. */
+export function sprays(area: Rect, occupied: readonly Rect[], lettering: readonly Rect[], cards: { count: number; width: number }): PlacedDecoration[] {
   const short = Math.min(area.w, area.h);
-  if (short <= 0) return '';
   const gap = short * 0.012;
   const minVisible = short * 0.017;
   const minRadius = short * 0.032;
   const maxRadius = Math.min(short * 0.072, Math.max(short * 0.028, cards.width * 0.86));
-  const limit = Math.min(rotations.length, 2 + Math.floor(cards.count / 24));
+  const limit = Math.min(SPRAY_LIMIT, 2 + Math.floor(cards.count / 24));
   const columns = Math.min(48, Math.ceil((area.w / short) * 18));
   const rows = Math.min(48, Math.ceil((area.h / short) * 18));
-  const candidates: Decoration[] = [];
+  const candidates: { x: number; y: number; radius: number }[] = [];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < columns; col++) {
       const dx = ((col + 0.5) / columns) * area.w;
@@ -35,23 +99,89 @@ export function drawDecorations(area: Rect, occupied: readonly Rect[], lettering
   }
   candidates.sort((a, b) => b.radius - a.radius);
   const first = candidates[0];
-  if (!first) return '';
-  if (first.radius < minRadius) {
-    return ornament(first, 'watermark', -12);
+  if (!first) return [];
+  const chosen = first.radius < minRadius ? [first] : [];
+  for (const at of first.radius < minRadius ? [] : candidates) {
+    if (at.radius < minRadius || chosen.length === limit) break;
+    // A different pocket rather than another spray next to the first one in a wide gap.
+    if (chosen.some((other) => Math.hypot(at.x - other.x, at.y - other.y) < Math.max(short * 0.24, Math.min(short * 0.34, other.radius)))) continue;
+    chosen.push({ ...at, radius: Math.min(at.radius, maxRadius * 0.84) });
   }
+  const motif = MOTIFS.spray;
+  return chosen.map((at, i) => {
+    // The spray reaches about 43 of its units each way from its middle.
+    const k = at.radius / 43;
+    const w = motif.w * k;
+    const h = motif.h * k;
+    return { kind: 'spray', x: at.x - w / 2, y: at.y - h / 2, w, h, flip: i % 2 === 1, rooted: false };
+  });
+}
 
-  const accents: Decoration[] = [];
-  for (const at of candidates) {
-    if (at.radius < minRadius || accents.length === limit) break;
-    // Prefer a different pocket over adding another accent next to the first one in a wide gap.
-    if (accents.some((other) => Math.hypot(at.x - other.x, at.y - other.y) < Math.max(short * 0.24, Math.min(short * 0.34, other.radius)))) continue;
-    accents.push(at);
-  }
-  return accents.map((at, i) => ornament({ ...at, radius: Math.min(at.radius, maxRadius * 0.84) }, 'ornament', rotations[i])).join('');
+/** Ornaments placed by hand where they go on this page: those that grow out of the border stand on it. */
+export function placeDecorations(list: readonly DecorationPlace[], page: { w: number; h: number }, border: Rect): PlacedDecoration[] {
+  const short = Math.min(page.w, page.h);
+  return list.map((d) => {
+    const motif = MOTIFS[d.kind];
+    const h = d.size * short;
+    const w = (motif.w / motif.h) * h;
+    const out: PlacedDecoration = { kind: d.kind, x: d.x * page.w, y: d.y * page.h, w, h, flip: !!d.flip, rooted: !!d.rooted };
+    return d.rooted ? root(out, border) : out;
+  });
+}
+
+/** An ornament moved onto the side of the border it grows from. */
+export function root(d: PlacedDecoration, border: Rect): PlacedDecoration {
+  const side = rootSide(d.kind, d.flip);
+  if (side === 'left') return { ...d, x: border.x };
+  if (side === 'right') return { ...d, x: border.x + border.w - d.w };
+  if (side === 'bottom') return { ...d, y: border.y + border.h - d.h };
+  return d;
+}
+
+/** Ornaments as a page keeps them (see PrintSettings.decorations). */
+export function decorationPlaces(list: readonly PlacedDecoration[], page: { w: number; h: number }): DecorationPlace[] {
+  const short = Math.min(page.w, page.h);
+  return list.map((d) => {
+    const place: DecorationPlace = { kind: d.kind, x: d.x / page.w, y: d.y / page.h, size: d.h / short };
+    if (d.flip) place.flip = true;
+    if (d.rooted) place.rooted = true;
+    return place;
+  });
+}
+
+/** The ornaments drawn, behind the chart; each marked with its place in the list, for the print studio to find. */
+export function drawDecorations(list: readonly PlacedDecoration[]): string {
+  return list
+    .map((d, i) => {
+      const motif = MOTIFS[d.kind];
+      const k = d.h / motif.h;
+      return el(
+        'g',
+        {
+          class: 'pp-decoration',
+          'data-decoration': String(i),
+          'data-kind': d.kind,
+          transform: `translate(${n(d.x + (d.flip ? d.w : 0))},${n(d.y)}) scale(${n(d.flip ? -k : k)},${n(k)})`,
+          fill: 'none',
+          stroke: palette.muted,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          opacity: motif.opacity,
+          'pointer-events': 'none',
+          'aria-hidden': 'true',
+        },
+        motif.draw(),
+      );
+    })
+    .join('');
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 /** Distance to the nearest obstacle, capped by the space left at the edge of the sheet. */
-function clearance(at: Pt, obstacles: readonly Rect[], limit: number): number {
+function clearance(at: { x: number; y: number }, obstacles: readonly Rect[], limit: number): number {
   let best = limit * limit;
   for (const { x, y, w, h } of obstacles) {
     const dx = Math.max(0, x - at.x, at.x - x - w);
@@ -60,26 +190,4 @@ function clearance(at: Pt, obstacles: readonly Rect[], limit: number): number {
     if (best === 0) break;
   }
   return Math.sqrt(best);
-}
-
-function ornament(at: Decoration, kind: 'ornament' | 'watermark', angle: number): string {
-  return el(
-    'g',
-    {
-      class: `pp-decoration pp-decoration-${kind}`,
-      transform: `translate(${n(at.x)},${n(at.y)}) scale(${at.radius / 50}) rotate(${angle})`,
-      opacity: kind === 'watermark' ? 0.17 : 0.3,
-      'pointer-events': 'none',
-      'aria-hidden': 'true',
-    },
-    el('path', {
-      d:
-        'M-43,18C-13,17 12,8 34,-18M-20,14Q-17,3 -7,-4M-3,10Q7,19 20,15M14,1Q18,-12 16,-23M24,-8Q33,-6 42,-14' +
-        'M-7,-4Q-7,-12 1,-14Q2,-6 -7,-4ZM16,-23Q10,-28 14,-34Q20,-31 16,-23ZM34,-18Q34,-25 40,-27Q42,-21 34,-18Z',
-      fill: 'none',
-      stroke: palette.muted,
-      'stroke-width': 1.75,
-      'stroke-linecap': 'round',
-    }),
-  );
 }

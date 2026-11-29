@@ -1,0 +1,77 @@
+/* Over the page, the size of it: only the ornaments' boxes take the pointer. */
+:host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* An ornament: outlined while the pointer is over the page, solid with its corners when picked. */
+.decoration-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed transparent;
+  border-radius: 3px;
+  cursor: move;
+  pointer-events: auto;
+  outline: none;
+  transition:
+    border-color 120ms,
+    background-color 120ms;
+
+  :host-context(.sheet:hover) & {
+    border-color: color-mix(in srgb, var(--focus) 45%, transparent);
+  }
+
+  &:hover,
+  &.selected,
+  &:focus-visible {
+    border-color: var(--focus);
+    background: color-mix(in srgb, var(--focus) 6%, transparent);
+  }
+
+  &.selected {
+    border-style: solid;
+  }
+
+  &.moving {
+    background: color-mix(in srgb, var(--focus) 12%, transparent);
+  }
+}
+
+.handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--focus);
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 120ms;
+
+  .decoration-box:hover &,
+  .selected & {
+    opacity: 1;
+  }
+
+  &.nw {
+    top: -6px;
+    left: -6px;
+    cursor: nwse-resize;
+  }
+  &.ne {
+    top: -6px;
+    right: -6px;
+    cursor: nesw-resize;
+  }
+  &.sw {
+    bottom: -6px;
+    left: -6px;
+    cursor: nesw-resize;
+  }
+  &.se {
+    bottom: -6px;
+    right: -6px;
+    cursor: nwse-resize;
+  }
+}

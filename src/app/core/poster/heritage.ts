@@ -212,10 +212,26 @@ export const heritage = {
     return over > 0 ? over + u * 0.6 : 0;
   },
 
-  decorationArea(c: PosterContext): Rect {
-    const inner = frame(c).inner;
-    const pad = c.page.u * 0.2;
-    return { x: inner.x + pad, y: inner.y + pad, w: inner.w - pad * 2, h: inner.h - pad * 2 };
+  /** The line ornaments grow out of: the frame's inner rule, or the margin on a page without a frame. */
+  border(c: PosterContext, framed: boolean): Rect {
+    if (framed) return frame(c).inner;
+    const { w, h, margin: m } = c.page;
+    return { x: m, y: m, w: w - m * 2, h: h - m * 2 };
+  },
+
+  /** What the frame draws over the page that ornaments keep clear of: its corner flourishes and the lozenge at its foot. */
+  frameOrnaments(c: PosterContext): Rect[] {
+    const f = frame(c).inner;
+    const u = c.page.u;
+    const s = u * FLOURISH;
+    const foot = u * 1.4;
+    return [
+      { x: f.x, y: f.y, w: s, h: s },
+      { x: f.x + f.w - s, y: f.y, w: s, h: s },
+      { x: f.x, y: f.y + f.h - s, w: s, h: s },
+      { x: f.x + f.w - s, y: f.y + f.h - s, w: s, h: s },
+      { x: f.x + f.w / 2 - foot, y: f.y + f.h - foot, w: foot * 2, h: foot * 2 },
+    ];
   },
 
   /** Drawn over everything: the frame's corner flourishes. */

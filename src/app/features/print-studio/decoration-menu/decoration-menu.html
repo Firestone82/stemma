@@ -1,0 +1,28 @@
+@if (open(); as m) {
+  @if (item(); as d) {
+    <stemma-context-menu [x]="m.x" [y]="m.y" [heading]="t(labels[d.kind])" [label]="t('print.decoration.label')" (closed)="close()">
+      <button type="button" class="menu-item" role="menuitem" (click)="mirror()">{{ t('print.decoration.mirror') }}</button>
+      @if (canRoot()) {
+        <button type="button" class="menu-item" role="menuitem" (click)="toggleRoot()">
+          {{ d.rooted ? t('print.decoration.unroot') : t('print.decoration.root') }}
+        </button>
+      }
+      <button type="button" class="menu-item" role="menuitem" (click)="remove()">{{ t('print.decoration.remove') }}</button>
+      @if (placedByHand()) {
+        <div class="menu-sep" role="separator"></div>
+        <button type="button" class="menu-item" role="menuitem" (click)="reset()">{{ t('print.decoration.reset') }}</button>
+      }
+    </stemma-context-menu>
+  } @else if (m.at) {
+    <stemma-context-menu [x]="m.x" [y]="m.y" [label]="t('print.decoration.add')" (closed)="close()">
+      <p class="menu-label">{{ t('print.decoration.add') }}</p>
+      @for (kind of kinds; track kind) {
+        <button type="button" class="menu-item" role="menuitem" (click)="add(kind)">{{ t(labels[kind]) }}</button>
+      }
+      @if (placedByHand()) {
+        <div class="menu-sep" role="separator"></div>
+        <button type="button" class="menu-item" role="menuitem" (click)="reset()">{{ t('print.decoration.reset') }}</button>
+      }
+    </stemma-context-menu>
+  }
+}

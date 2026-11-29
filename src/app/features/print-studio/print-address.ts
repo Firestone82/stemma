@@ -15,8 +15,8 @@ export function isPrintHash(hash: string): boolean {
 const PERSON = 'person';
 
 /**
- * Every print setting, as it goes into the address. Cards moved and lines led by hand (and what other programs
- * keep) stay out: they are long, and belong to the page they were made on. Written out in full so that a setting
+ * Every print setting, as it goes into the address. Cards moved, lines led by hand and ornaments placed by hand (and what
+ * other programs keep) stay out: they are long, and belong to the page they were made on. Written out in full so that a setting
  * added to PrintSettings has to be added here as well.
  */
 const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
@@ -58,6 +58,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   layoutChoice: true,
   showFrame: true,
   showDecorations: true,
+  decorations: false,
   showHidden: true,
   legendBox: true,
   legendAnchor: true,

@@ -1,0 +1,29 @@
+@for (b of boxes(); track $index; let i = $index) {
+  <div
+    class="decoration-box"
+    [class.selected]="selected() === i"
+    [class.moving]="dragging() && selected() === i"
+    [class.rooted]="b.rooted"
+    [style.left.%]="b.x * 100"
+    [style.top.%]="b.y * 100"
+    [style.width.%]="b.w * 100"
+    [style.height.%]="b.h * 100"
+    [title]="t('print.decoration.hint')"
+    [attr.aria-label]="t('print.decoration.label') + ': ' + kindLabel(b.kind)"
+    role="button"
+    tabindex="0"
+    (pointerdown)="onDown($event, i, 'move')"
+    (pointermove)="onMove($event)"
+    (pointerup)="onUp($event)"
+    (pointercancel)="onUp($event)"
+    (contextmenu)="onContextMenu($event, i)"
+    (keydown)="onKey($event, i)"
+    (blur)="selected() === i && !dragging() ? selected.set(null) : null"
+    (click)="$event.stopPropagation()"
+    (dblclick)="$event.stopPropagation()"
+  >
+    @for (corner of corners; track corner) {
+      <span class="handle" [class]="corner" (pointerdown)="onDown($event, i, corner)"></span>
+    }
+  </div>
+}

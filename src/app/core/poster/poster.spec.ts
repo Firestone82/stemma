@@ -46,8 +46,10 @@ describe('the printed page', () => {
     const plain = render(doc, page);
     const decorated = render(doc, { ...page, showDecorations: true });
     expect(plain.svg).not.toContain('pp-decoration');
-    expect(decorated.svg).toContain('data-decoration="edge-branch"');
-    expect(decorated.svg).toContain('data-decoration="footer-branch"');
+    expect(decorated.svg).toContain('data-kind="bough"');
+    expect(decorated.svg).toContain('data-kind="sprig"');
+    expect(decorated.decorations.length).toBeGreaterThan(1);
+    expect(plain.decorations).toEqual([]);
     expect(decorated.svg.indexOf('pp-decoration')).toBeLessThan(decorated.svg.indexOf('data-person'));
     const parser = new DOMParser();
     const embellishments = parser.parseFromString(decorated.svg, 'image/svg+xml');
@@ -55,6 +57,26 @@ describe('the printed page', () => {
     expect(artwork.every((group) => group.getAttribute('fill') === 'none' && !group.querySelector('[fill]'))).toBe(true);
     embellishments.querySelectorAll('.pp-decoration').forEach((group) => group.remove());
     expect(embellishments.documentElement.isEqualNode(parser.parseFromString(plain.svg, 'image/svg+xml').documentElement)).toBe(true);
+  });
+
+  it('draws the decorations placed by hand, those that grow out of the border standing on it', () => {
+    const doc = sampleDocument();
+    const page = { paper: 'A3', orientation: 'landscape', showDecorations: true } as const;
+    const p = render(doc, {
+      ...page,
+      decorations: [
+        { kind: 'sprig', x: 0.5, y: 0.5, size: 0.2, rooted: true },
+        { kind: 'spray', x: 0.1, y: 0.2, size: 0.05, flip: true },
+      ],
+    });
+    expect(p.decorations.map((d) => d.kind)).toEqual(['sprig', 'spray']);
+    const [sprig, spray] = p.decorations;
+    // On the frame's inner rule, wherever it was put up or down.
+    expect(sprig.y + sprig.h).toBeCloseTo(p.border.y + p.border.h, 5);
+    expect(sprig.x).toBeCloseTo(0.5, 5);
+    expect(spray).toMatchObject({ x: 0.1, y: 0.2, flip: true });
+    expect(p.svg).toContain('data-decoration="1"');
+    expect(render(doc, { ...page, decorations: [] }).svg).not.toContain('pp-decoration');
   });
 
   it('picks the orientation that gives the bigger cards, and fills the sheet better than the tree as it comes', () => {

@@ -33,6 +33,11 @@
         [popOutFailed]="preview.failed()"
         (popOut)="preview.open()"
         (boxMenu)="openBoxMenu($event)"
+        [decorations]="model.poster()?.decorations ?? []"
+        [border]="model.poster()?.border ?? null"
+        (decorationsChange)="model.set({ decorations: $event })"
+        (decorationMenu)="openDecorationMenu($event)"
+        (pageMenu)="openPageMenu($event)"
         (cardMenu)="openMenu($event)"
         (restore)="model.restoreOmitted()"
         [legend]="model.poster()?.legend ?? null"
@@ -147,3 +152,4 @@
     </button>
   </stemma-context-menu>
 }
+<stemma-decoration-menu />
