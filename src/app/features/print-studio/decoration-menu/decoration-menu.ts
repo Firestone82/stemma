@@ -7,7 +7,16 @@ import { DECORATION_LABELS, DecorationBox, toPlace } from '../decoration-boxes/d
 import { PrintModel } from '../print-model';
 
 /** How big a new ornament is, as a share of the page's shorter side. */
-const NEW_SIZE: Readonly<Record<DecorationKind, number>> = { bough: 0.3, trail: 0.11, sprig: 0.2, spray: 0.08 };
+const NEW_SIZE: Readonly<Record<DecorationKind, number>> = {
+  bough: 0.3,
+  trail: 0.11,
+  sprig: 0.2,
+  fern: 0.22,
+  meadow: 0.1,
+  garland: 0.12,
+  laurel: 0.13,
+  spray: 0.08,
+};
 /** How near the border (a share of the page's shorter side) a new ornament that can grow out of it is put onto it. */
 const NEW_ROOT_SNAP = 0.08;
 
@@ -46,6 +55,7 @@ export class DecorationMenu {
 
   close(): void {
     this.open.set(null);
+    this.preview.set(null);
   }
 
   /** The ornament the menu is for. */
@@ -94,11 +104,26 @@ export class DecorationMenu {
     this.model.set({ decorations: undefined });
   }
 
+  /** The add menu's choice under the pointer, drawn faintly in the preview where it would go. */
+  readonly preview = signal<DecorationBox | null>(null);
+
+  protected hover(kind: DecorationKind | null): void {
+    this.preview.set(kind ? this.placeFor(kind) : null);
+  }
+
   /** An ornament of this kind added with its middle where the menu was asked for; near the border it grows from, on it. */
   protected add(kind: DecorationKind): void {
+    const place = this.placeFor(kind);
+    if (!place) return;
+    const list = (this.model.settings().showDecorations ? this.items() : []).map(toPlace);
+    this.keep([...list, toPlace(place)]);
+  }
+
+  /** Where an ornament of this kind goes when added from the page's menu. */
+  private placeFor(kind: DecorationKind): DecorationBox | null {
     const at = this.open()?.at;
     const poster = this.model.poster();
-    if (!at || !poster) return;
+    if (!at || !poster) return null;
     const short = Math.min(poster.width, poster.height);
     const size = NEW_SIZE[kind];
     const motif = MOTIFS[kind];
@@ -106,19 +131,23 @@ export class DecorationMenu {
     const w = ((motif.w / motif.h) * size * short) / poster.width;
     const border = poster.border;
     const near = (gap: number, across: number) => Math.abs(gap) * across < NEW_ROOT_SNAP * short;
-    let place: DecorationPlace = { kind, x: at.x - w / 2, y: at.y - h / 2, size };
+    const place: DecorationBox = { kind, x: at.x - w / 2, y: at.y - h / 2, size, w, h };
     if (motif.root === 'left') {
       // A bough grows from whichever side of the page is nearer.
       const right = at.x > border.x + border.w / 2;
       if (right) place.flip = true;
       if (near(right ? border.x + border.w - at.x : at.x - border.x, poster.width)) place.rooted = true;
+    } else if (motif.root === 'top') {
+      if (near(at.y - border.y, poster.height)) place.rooted = true;
     } else if (motif.root === 'bottom') {
       // Lean in towards the middle of the page.
-      if (kind === 'sprig' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
+      if (kind === 'sprig' || kind === 'fern' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
       if (near(border.y + border.h - at.y, poster.height)) place.rooted = true;
     }
-    place = { ...place, x: Math.min(border.x + border.w - w, Math.max(border.x, place.x)), y: Math.min(border.y + border.h - h, Math.max(border.y, place.y)) };
-    const list = (this.model.settings().showDecorations ? this.items() : []).map(toPlace);
-    this.keep([...list, toPlace({ ...place, w, h })]);
+    return {
+      ...place,
+      x: Math.min(border.x + border.w - w, Math.max(border.x, place.x)),
+      y: Math.min(border.y + border.h - h, Math.max(border.y, place.y)),
+    };
   }
 }

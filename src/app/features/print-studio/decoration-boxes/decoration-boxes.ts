@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { DecorationKind, DecorationPlace, LegendBox } from '../../../core/model/types';
+import { DecorationInk, DecorationKind, DecorationPlace, LegendBox } from '../../../core/model/types';
+import { drawDecorations, placeDecorations } from '../../../core/poster/decorations';
 import { MOTIFS, rootSide } from '../../../core/poster/decoration-motifs';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
@@ -14,6 +15,10 @@ export const DECORATION_LABELS: Readonly<Record<DecorationKind, MessageKey>> = {
   bough: 'print.decoration.bough',
   trail: 'print.decoration.trail',
   sprig: 'print.decoration.sprig',
+  fern: 'print.decoration.fern',
+  meadow: 'print.decoration.meadow',
+  garland: 'print.decoration.garland',
+  laurel: 'print.decoration.laurel',
   spray: 'print.decoration.spray',
 };
 
@@ -48,6 +53,10 @@ export class DecorationBoxes {
   readonly pageHeight = input(0);
   /** The page as shown, whose drawings are moved with their boxes while dragged. */
   readonly page = input<HTMLElement | null>(null);
+  /** How strongly the ornaments are drawn (PrintSettings.decorationInk). */
+  readonly ink = input<DecorationInk | undefined>(undefined);
+  /** An ornament about to be added (the add menu's choice under the pointer): drawn faintly where it would go. */
+  readonly ghost = input<DecorationBox | null>(null);
   /** The ornaments as they are to be kept, after one was moved, resized or removed. */
   readonly placed = output<DecorationPlace[]>();
   /** An ornament's menu was asked for (right click): which one, and where. */
@@ -64,6 +73,8 @@ export class DecorationBoxes {
   private readonly draft = signal<{ index: number; item: DecorationBox } | null>(null);
   private drag: { id: number; index: number; what: 'move' | Corner; x: number; y: number; start: DecorationBox; moved: boolean } | null = null;
   protected readonly dragging = signal(false);
+  /** Where the ornament about to be added would go, as shares of the page. */
+  protected readonly ghostBox = signal<LegendBox | null>(null);
 
   protected readonly boxes = computed(() => {
     const draft = this.draft();
@@ -79,6 +90,27 @@ export class DecorationBoxes {
   });
 
   constructor() {
+    // The ornament about to be added, drawn into the page where it would go, and taken out again.
+    effect((onCleanup) => {
+      const ghost = this.ghost();
+      const svg = this.page()?.querySelector('svg');
+      const border = this.border();
+      const W = this.pageWidth();
+      const H = this.pageHeight();
+      if (!ghost || !svg || !W || !H) return;
+      const px = border ? { x: border.x * W, y: border.y * H, w: border.w * W, h: border.h * H } : { x: 0, y: 0, w: W, h: H };
+      const placed = placeDecorations([ghost], { w: W, h: H }, px);
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'pp-decoration-ghost');
+      g.innerHTML = drawDecorations(placed, this.ink());
+      svg.appendChild(g);
+      const at = placed[0];
+      this.ghostBox.set({ x: at.x / W, y: at.y / H, w: at.w / W, h: at.h / H });
+      onCleanup(() => {
+        g.remove();
+        this.ghostBox.set(null);
+      });
+    });
     // The page drawn again (with the ornaments where they were put): the box dragged lets go of its draft.
     effect(() => {
       const items = this.items();
@@ -126,6 +158,8 @@ export class DecorationBoxes {
     if (MOTIFS[item.kind].root === 'left') {
       if (near(item.x, border.x, short.x)) return { ...item, x: border.x, flip: false, rooted: true };
       if (near(item.x + item.w, border.x + border.w, short.x)) return { ...item, x: border.x + border.w - item.w, flip: true, rooted: true };
+    } else if (MOTIFS[item.kind].root === 'top') {
+      if (near(item.y, border.y, short.y)) return { ...item, y: border.y, rooted: true };
     } else if (near(item.y + item.h, border.y + border.h, short.y)) {
       return { ...item, y: border.y + border.h - item.h, rooted: true };
     }
@@ -225,7 +259,7 @@ export class DecorationBoxes {
     // A nudge along the border keeps it on the border; one away from it lets it stand free.
     const moved = { ...item, x: item.x + step[0] * by, y: item.y + step[1] * by };
     const side = rootSide(item.kind, item.flip);
-    const along = side === 'bottom' ? step[1] === 0 : side ? step[0] === 0 : true;
+    const along = side === 'bottom' || side === 'top' ? step[1] === 0 : side ? step[0] === 0 : true;
     const next = item.rooted && along ? this.rooted(moved, false) : { ...moved, rooted: false };
     this.showAt(index, next);
     this.draft.set({ index, item: next });

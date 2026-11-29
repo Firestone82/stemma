@@ -35,6 +35,8 @@
         (boxMenu)="openBoxMenu($event)"
         [decorations]="model.poster()?.decorations ?? []"
         [border]="model.poster()?.border ?? null"
+        [decorationGhost]="decorationMenuRef.preview()"
+        [decorationInk]="model.settings().decorationInk"
         (decorationsChange)="model.set({ decorations: $event })"
         (decorationMenu)="openDecorationMenu($event)"
         (pageMenu)="openPageMenu($event)"
@@ -152,4 +154,4 @@
     </button>
   </stemma-context-menu>
 }
-<stemma-decoration-menu />
+<stemma-decoration-menu #decorationMenuRef />

@@ -1,5 +1,12 @@
-import { DecorationKind } from '../model/types';
+import { DecorationInk, DecorationKind } from '../model/types';
 import { el, n } from './svg';
+
+/** How much heavier and darker each strength draws the ornaments than the motifs below (which are as strong as they go). */
+export const INK: Readonly<Record<DecorationInk, { stroke: number; opacity: number }>> = {
+  light: { stroke: 0.68, opacity: 0.7 },
+  medium: { stroke: 0.84, opacity: 0.85 },
+  strong: { stroke: 1, opacity: 1 },
+};
 
 /**
  * A drawing a page can be decorated with, in its own units: how big it is, and the side of it that grows out of
@@ -9,7 +16,7 @@ export interface Motif {
   w: number;
   h: number;
   /** Drawn as it is (not mirrored), the side it grows from. */
-  root: 'left' | 'bottom' | null;
+  root: 'left' | 'bottom' | 'top' | null;
   opacity: number;
   draw(): string;
 }
@@ -124,27 +131,170 @@ const sprig: Motif = {
     `</g>`,
 };
 
-/** A small spray of leaves, standing free in a gap. */
+interface P {
+  x: number;
+  y: number;
+}
+
+/** A point on a cubic Bézier curve, and which way the curve runs there (in degrees). */
+function onCubic(a: P, b: P, c: P, d: P, t: number): P & { deg: number } {
+  const u = 1 - t;
+  const x = u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x;
+  const y = u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y;
+  const dx = 3 * u * u * (b.x - a.x) + 6 * u * t * (c.x - b.x) + 3 * t * t * (d.x - c.x);
+  const dy = 3 * u * u * (b.y - a.y) + 6 * u * t * (c.y - b.y) + 3 * t * t * (d.y - c.y);
+  return { x, y, deg: (Math.atan2(dy, dx) * 180) / Math.PI };
+}
+
+const cubicPath = (a: P, b: P, c: P, d: P) => `M${n(a.x)},${n(a.y)}C${n(b.x)},${n(b.y)} ${n(c.x)},${n(c.y)} ${n(d.x)},${n(d.y)}`;
+
+/**
+ * Leaves along a cubic stem at `ts`: on both sides (`pairs`) or turn about, each pointing `spread` degrees off the
+ * way the stem runs, `len(t)` long.
+ */
+function leavesAlong(curve: [P, P, P, P], ts: readonly number[], len: (t: number) => number, spread: number, pairs: boolean): string {
+  return ts
+    .map((t, i) => {
+      const at = onCubic(...curve, t);
+      const sides = pairs ? [1, -1] : [i % 2 ? -1 : 1];
+      return sides.map((side) => leaf(at.x, at.y, at.deg + side * spread, len(t))).join('');
+    })
+    .join('');
+}
+
+/** A small spray of leaves on a curved stem, a few berries at its foot, standing free in a gap. */
 const spray: Motif = {
-  w: 88,
-  h: 56,
+  w: 112,
+  h: 72,
   root: null,
   opacity: 0.55,
-  draw: () =>
-    `<g transform="translate(44,35)">` +
-    el('path', {
-      d:
-        'M-43,18C-13,17 12,8 34,-18M-20,14Q-17,3 -7,-4M-3,10Q7,19 20,15M14,1Q18,-12 16,-23M24,-8Q33,-6 42,-14' +
-        'M-7,-4Q-7,-12 1,-14Q2,-6 -7,-4ZM16,-23Q10,-28 14,-34Q20,-31 16,-23ZM34,-18Q34,-25 40,-27Q42,-21 34,-18Z',
-      'stroke-width': 3.15,
-    }) +
-    `</g>`,
+  draw: () => {
+    const stem: [P, P, P, P] = [
+      { x: 14, y: 62 },
+      { x: 40, y: 60 },
+      { x: 74, y: 44 },
+      { x: 104, y: 12 },
+    ];
+    return (
+      el('path', { d: cubicPath(...stem), 'stroke-width': 2.6 }) +
+      el('path', { d: leavesAlong(stem, [0.3, 0.48, 0.64, 0.8, 0.93], (t) => 20 - t * 9, 48, false) + leaf(104, 12, -48, 12), 'stroke-width': 1.6 }) +
+      `<g opacity="0.85">` +
+      berry(22, 61, -6, -9, 3.2) +
+      berry(22, 61, 2, -11, 2.8) +
+      `</g>`
+    );
+  },
 };
 
-export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = { bough, trail, sprig, spray };
+/** A fern frond rising from the foot of the page, its tip curling over to the left. */
+const fern: Motif = {
+  w: 96,
+  h: 190,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () => {
+    const rachis: [P, P, P, P] = [
+      { x: 64, y: 190 },
+      { x: 70, y: 130 },
+      { x: 62, y: 60 },
+      { x: 22, y: 14 },
+    ];
+    const ts = [0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76, 0.84, 0.91];
+    return (
+      el('path', { d: cubicPath(...rachis) + 'M22,14Q14,8 18,3Q24,1 23,8', 'stroke-width': 2.8 }) +
+      el('path', { d: leavesAlong(rachis, ts, (t) => 30 * (1.08 - t), 62, true), 'stroke-width': 1.5 }) +
+      // Grass at the root, standing on the border.
+      el('path', { d: 'M56,190Q57,182 52,175M72,190Q73,181 79,175', 'stroke-width': 1.7 })
+    );
+  },
+};
+
+/** A vine hanging from the top of the page in a swag, berries at its lowest point. */
+const garland: Motif = {
+  w: 240,
+  h: 96,
+  root: 'top',
+  opacity: 0.6,
+  draw: () => {
+    const left: [P, P, P, P] = [
+      { x: 18, y: 0 },
+      { x: 26, y: 36 },
+      { x: 78, y: 70 },
+      { x: 124, y: 66 },
+    ];
+    const right: [P, P, P, P] = [
+      { x: 124, y: 66 },
+      { x: 168, y: 62 },
+      { x: 204, y: 34 },
+      { x: 222, y: 4 },
+    ];
+    const ts = [0.22, 0.4, 0.58, 0.76, 0.92];
+    return (
+      el('path', { d: cubicPath(...left) + cubicPath(...right).replace(/^M[^C]+/, '') + 'M222,4Q230,0 232,8Q232,14 226,12', 'stroke-width': 2.7 }) +
+      el('path', { d: leavesAlong(left, ts, () => 18, 55, false) + leavesAlong(right, ts.slice(0, 4), () => 17, 55, false), 'stroke-width': 1.55 }) +
+      `<g opacity="0.85">` +
+      berry(124, 66, -6, 12, 3.4) +
+      berry(124, 66, 2, 15, 3.2) +
+      berry(124, 66, 9, 10, 3) +
+      `</g>`
+    );
+  },
+};
+
+/** Two laurel branches meeting at their foot, standing free like a half wreath. */
+const laurel: Motif = {
+  w: 140,
+  h: 112,
+  root: null,
+  opacity: 0.58,
+  draw: () => {
+    const branch = (sign: 1 | -1): [P, P, P, P] => [
+      { x: 70 - sign * 4, y: 106 },
+      { x: 70 - sign * 44, y: 104 },
+      { x: 70 - sign * 64, y: 66 },
+      { x: 70 - sign * 50, y: 12 },
+    ];
+    const ts = [0.2, 0.34, 0.48, 0.62, 0.76, 0.9];
+    return (
+      el('path', { d: cubicPath(...branch(1)) + cubicPath(...branch(-1)) + 'M66,106L76,110M74,106L64,110', 'stroke-width': 2.4 }) +
+      el('path', { d: leavesAlong(branch(1), ts, () => 17, 38, true) + leavesAlong(branch(-1), ts, () => 17, 38, true), 'stroke-width': 1.5 }) +
+      `<g opacity="0.85">` +
+      berry(70, 104, -3, -9, 3) +
+      berry(70, 104, 4, -8, 2.8) +
+      `</g>`
+    );
+  },
+};
+
+/** A strip of meadow along the foot of the page: grass, and three small flowers on their stalks. */
+const meadow: Motif = {
+  w: 200,
+  h: 92,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () => {
+    const flower = (x: number, y: number, r: number) =>
+      [0, 72, 144, 216, 288].map((deg) => leaf(x, y, deg - 90, r)).join('') + `M${x + 2},${y}A2,2 0 1 0 ${x - 2},${y}A2,2 0 1 0 ${x + 2},${y}`;
+    return (
+      // The flowers' stalks, and the grass.
+      el('path', {
+        d:
+          'M48,92C48,72 42,52 46,34M108,92C110,70 116,50 112,22M160,92C158,76 152,62 156,48' +
+          'M10,92Q14,80 8,70M22,92Q24,78 32,70M66,92Q64,82 58,74M80,92Q84,80 92,74M130,92Q128,80 122,72M140,92Q146,82 150,78M178,92Q180,82 188,76M192,92Q190,84 184,80',
+        'stroke-width': 2.2,
+      }) +
+      el('path', {
+        d: flower(46, 30, 11) + flower(112, 18, 13) + flower(156, 44, 10) + leaf(46, 64, -150, 14) + leaf(111, 58, -30, 16) + leaf(156, 70, -150, 12),
+        'stroke-width': 1.5,
+      })
+    );
+  },
+};
+
+export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = { bough, trail, sprig, fern, meadow, garland, laurel, spray };
 
 /** The side of the page a motif grows from, as it is placed (a mirrored bough grows from the right). */
-export function rootSide(kind: DecorationKind, flip = false): 'left' | 'right' | 'bottom' | null {
+export function rootSide(kind: DecorationKind, flip = false): 'left' | 'right' | 'bottom' | 'top' | null {
   const root = MOTIFS[kind].root;
   return root === 'left' && flip ? 'right' : root;
 }

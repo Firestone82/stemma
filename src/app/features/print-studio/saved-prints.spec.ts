@@ -7,6 +7,7 @@ import { parseTree } from '../../core/xml/parser';
 import { serializeTree } from '../../core/xml/serializer';
 import { DocumentActions } from '../../state/document-actions';
 import { Shortcuts } from '../../state/shortcuts';
+import { I18n } from '../../i18n/i18n';
 import { UiState } from '../../state/ui-state';
 import { PrintModel } from './print-model';
 
@@ -114,6 +115,8 @@ describe('print settings saved with the title and the families names placed by h
   it('keeps what still waits to be applied, and brings it back', () => {
     const store = TestBed.inject(TreeStore);
     const model = TestBed.inject(PrintModel);
+    // In English, whatever language another test left the app in.
+    TestBed.inject(I18n).setLanguage('en');
     store.load(sampleDocument());
     model.chooseMiddle('I3');
     model.set({ title: 'For Anna', subtitle: 'Her family' });

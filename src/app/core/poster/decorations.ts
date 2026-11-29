@@ -1,5 +1,5 @@
-import { DecorationKind, DecorationPlace } from '../model/types';
-import { MOTIFS, rootSide } from './decoration-motifs';
+import { DecorationInk, DecorationKind, DecorationPlace } from '../model/types';
+import { INK, MOTIFS, rootSide } from './decoration-motifs';
 import { palette } from './heritage';
 import { Rect } from './poster-types';
 import { el, n } from './svg';
@@ -109,8 +109,8 @@ export function sprays(area: Rect, occupied: readonly Rect[], lettering: readonl
   }
   const motif = MOTIFS.spray;
   return chosen.map((at, i) => {
-    // The spray reaches about 43 of its units each way from its middle.
-    const k = at.radius / 43;
+    // The spray reaches half its width each way from its middle.
+    const k = (at.radius * 2) / motif.w;
     const w = motif.w * k;
     const h = motif.h * k;
     return { kind: 'spray', x: at.x - w / 2, y: at.y - h / 2, w, h, flip: i % 2 === 1, rooted: false };
@@ -137,6 +137,7 @@ export function root(d: PlacedDecoration, border: Rect): PlacedDecoration {
   if (side === 'left') return { ...d, x: border.x };
   if (side === 'right') return { ...d, x: border.x + border.w - d.w };
   if (side === 'bottom') return { ...d, y: border.y + border.h - d.h };
+  if (side === 'top') return { ...d, y: border.y };
   return d;
 }
 
@@ -152,7 +153,8 @@ export function decorationPlaces(list: readonly PlacedDecoration[], page: { w: n
 }
 
 /** The ornaments drawn, behind the chart; each marked with its place in the list, for the print studio to find. */
-export function drawDecorations(list: readonly PlacedDecoration[]): string {
+export function drawDecorations(list: readonly PlacedDecoration[], ink: DecorationInk = 'light'): string {
+  const weight = INK[ink];
   return list
     .map((d, i) => {
       const motif = MOTIFS[d.kind];
@@ -168,11 +170,12 @@ export function drawDecorations(list: readonly PlacedDecoration[]): string {
           stroke: palette.muted,
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
-          opacity: motif.opacity,
+          opacity: n(motif.opacity * weight.opacity),
           'pointer-events': 'none',
           'aria-hidden': 'true',
         },
-        motif.draw(),
+        // Every line of the drawing heavier or lighter by the strength asked for.
+        motif.draw().replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${n(Number(w) * weight.stroke)}"`),
       );
     })
     .join('');

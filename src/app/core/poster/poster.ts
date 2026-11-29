@@ -931,7 +931,7 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
         width: design.width * scale,
       });
     }
-    decorations = drawDecorations(ornaments);
+    decorations = drawDecorations(ornaments, settings.decorationInk);
   }
   const body = [
     heritage.background(ctx, settings.showFrame),
