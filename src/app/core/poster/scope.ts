@@ -6,6 +6,7 @@
  * whose relationship has a name are kept.
  */
 import { bloodRelatives, kinship } from '../kinship/kinship';
+import { familyKeyMap } from '../model/family-keys';
 import { isBrokenUp, relationshipStatus } from '../model/relationship';
 import { TreeIndex } from '../model/tree-index';
 import { Family, Reach, TreeDocument } from '../model/types';
@@ -42,6 +43,11 @@ export interface ScopeOptions {
    * those hidden from prints (unless `showHidden`) still stay off.
    */
   added?: ReadonlySet<string>;
+  /**
+   * With nobody in the middle: only the families of these keys (see familyKeyMap), everyone born into them and their
+   * partners. All the tree when empty or not set. People in `added` come on top.
+   */
+  families?: ReadonlySet<string>;
 }
 
 export interface Scope {
@@ -96,10 +102,14 @@ export function scopeDocument(doc: TreeDocument, index: TreeIndex, options: Scop
   const D = limit(options.descendants);
   const B = limit(options.branches);
   const unlimited = A === Infinity && D === Infinity && B === Infinity;
+  const chosen = unlimited && !options.centerId && !!options.families?.size;
   const namedOnly = options.inLawFamilies === false && !!index.person(options.centerId);
 
   const included = new Set<string>();
-  if (unlimited) {
+  if (chosen) {
+    const keys = familyKeyMap(doc, index);
+    for (const p of doc.people) if (options.families!.has(keys.get(p.id) ?? '')) included.add(p.id);
+  } else if (unlimited) {
     for (const p of doc.people) included.add(p.id);
   } else {
     const roots = [options.centerId, options.partnerId].filter((id): id is string => !!id && !!index.person(id));
@@ -130,7 +140,7 @@ export function scopeDocument(doc: TreeDocument, index: TreeIndex, options: Scop
     const named = kinship(index, options.centerId);
     for (const id of [...included]) if (!named.has(id)) included.delete(id);
   }
-  if (!unlimited || namedOnly) {
+  if (!unlimited || namedOnly || chosen) {
     // Everyone's partners, so couples stay together.
     for (const id of [...included]) {
       for (const f of index.partnerFamilies(id)) for (const p of f.partners) if (!hidden(p)) included.add(p);

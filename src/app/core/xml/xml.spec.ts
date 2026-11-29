@@ -592,3 +592,12 @@ describe('XML format', () => {
     });
   });
 });
+
+describe('the families of a whole family print', () => {
+  it('are kept in the file', () => {
+    const base = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+    const doc = roundTrip({ ...base, print: { ...DEFAULT_PRINT, centerId: null, families: ['novak', 'von svoboda'] } });
+    expect(doc.print?.centerId).toBeNull();
+    expect(doc.print?.families).toEqual(['novak', 'von svoboda']);
+  });
+});

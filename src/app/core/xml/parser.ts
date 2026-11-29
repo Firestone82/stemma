@@ -194,6 +194,7 @@ const KNOWN = {
       'lineBends',
       'gaps',
       'added',
+      'families',
       'flipped',
       'ancestors',
       'descendants',
@@ -525,6 +526,9 @@ class Reader {
     // "I12 I13 I40": people brought onto the print by hand.
     const added = [...new Set((el.getAttribute('added') ?? '').split(/\s+/).filter(Boolean))];
     if (added.length) print.added = added;
+    // "novak|svoboda": the families a print of the whole family is of.
+    const families = [...new Set((el.getAttribute('families') ?? '').split('|').filter((k) => k !== ''))];
+    if (families.length) print.families = families;
     const flipped = [...new Set((el.getAttribute('flipped') ?? '').split(/\s+/).filter(Boolean))];
     if (flipped.length) print.flipped = flipped;
     const box = parseLegendBox(el.getAttribute('legendBox'));

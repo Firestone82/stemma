@@ -72,3 +72,38 @@ describe('people brought onto a print by hand', () => {
     expect(scopeDocument(doc, index, { ...around, added: new Set(['gone']) }).people.has('gone')).toBe(false);
   });
 });
+
+describe('the whole family, of the families chosen', () => {
+  function families() {
+    const b = new DocBuilder();
+    b.person('A', 'Adam', 'Novák', 'male');
+    b.person('AW', 'Alena', 'Nováková', 'female');
+    b.person('AC', 'Ivo', 'Novák', 'male');
+    b.person('S', 'Karel', 'Svoboda', 'male');
+    b.person('SW', 'Jana', 'Svobodová', 'female');
+    b.person('X', 'Petr', 'Dvořák', 'male');
+    b.family('F1', ['A', 'AW'], ['AC']);
+    b.family('F2', ['S', 'SW']);
+    const doc = b.build();
+    return { doc, index: new TreeIndex(doc) };
+  }
+  const whole: ScopeOptions = { centerId: '', ancestors: 'all', descendants: 'all', branches: 'all' };
+
+  it('prints everyone when no family is chosen', () => {
+    const { doc, index } = families();
+    expect(scopeDocument(doc, index, whole).people.size).toBe(6);
+  });
+
+  it('prints those born into the families chosen, with their partners', () => {
+    const { doc, index } = families();
+    const s = scopeDocument(doc, index, { ...whole, families: new Set(['novak']) });
+    expect([...s.people].sort()).toEqual(['A', 'AC', 'AW']);
+    expect(s.doc.families.map((f) => f.id)).toEqual(['F1']);
+  });
+
+  it('puts the people added by hand on top', () => {
+    const { doc, index } = families();
+    const s = scopeDocument(doc, index, { ...whole, families: new Set(['novak']), added: new Set(['X', 'S']) });
+    expect([...s.people].sort()).toEqual(['A', 'AC', 'AW', 'S', 'X']);
+  });
+});

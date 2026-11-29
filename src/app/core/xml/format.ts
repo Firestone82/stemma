@@ -53,7 +53,8 @@ export interface FormatVersion {
  *      ways of drawing (styles, the drawn tree, generations in rows, stacked couples, sideways branches,
  *      relationship names, portraits), <background> and <arrangement> are no longer read, and are gone
  *      from a file once it is saved. People and families are as they were. Later in 1.9: moves (cards
- *      moved by hand), added (people brought onto the print by hand) and
+ *      moved by hand), added (people brought onto the print by hand),
+ *      families (the families a whole-family print is of, keys joined with |) and
  *      flipped (couples with their partners swapped from side to side) on <print>; surnameFrom
  *      on <name>: the marriage whose husband's surname a woman married more than once bears; and
  *      showRelationships on <view> again: how everyone is related to the person in the middle, on the
