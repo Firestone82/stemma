@@ -1024,17 +1024,17 @@ export class PrintPreview {
       event.preventDefault();
       return;
     }
-    this.openPageMenu(event);
+    if (this.openPageMenu(event.clientX, event.clientY)) event.preventDefault();
   }
 
-  /** Nothing else under a right click: the page's own menu (adding an ornament there). */
-  private openPageMenu(event: MouseEvent): void {
+  /** Nothing else under a right click at (`x`, `y`) on the screen: the page's own menu (adding an ornament there). False off the page. */
+  private openPageMenu(x: number, y: number): boolean {
     const page = this.sheet()?.nativeElement.getBoundingClientRect();
-    if (!page?.width || !page.height) return;
-    const at = { x: (event.clientX - page.left) / page.width, y: (event.clientY - page.top) / page.height };
-    if (at.x < 0 || at.y < 0 || at.x > 1 || at.y > 1) return;
-    event.preventDefault();
-    this.pageMenu.emit({ x: event.clientX, y: event.clientY, at });
+    if (!page?.width || !page.height) return false;
+    const at = { x: (x - page.left) / page.width, y: (y - page.top) / page.height };
+    if (at.x < 0 || at.y < 0 || at.x > 1 || at.y > 1) return false;
+    this.pageMenu.emit({ x, y, at });
+    return true;
   }
 
   /**
