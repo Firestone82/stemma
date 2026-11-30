@@ -132,4 +132,11 @@ describe('family colours', () => {
     expect(byPerson.get('I1')).toBe('azure');
     expect(byPerson.get('I2')).toBe('sanguine');
   });
+
+  it('gives transgender people their own colour and a place in the legend', () => {
+    const trans = { ...doc, people: doc.people.map((p) => (p.id === 'I1' ? { ...p, sex: 'transgender' as const } : p)) };
+    const { byPerson, legend } = assignColors(trans, 'sex', new Map());
+    expect(byPerson.get('I1')).toBe('purpure');
+    expect(legend.map((l) => l.key)).toEqual(['female', 'male', 'transgender']);
+  });
 });

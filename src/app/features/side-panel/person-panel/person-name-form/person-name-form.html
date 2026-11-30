@@ -62,5 +62,5 @@
 </div>
 <div class="field">
   <span class="field-label" id="person-sex-label">{{ t('name.sex') }}</span>
-  <stemma-segmented labelledBy="person-sex-label" [options]="sexes()" [value]="p.sex" (valueChange)="setSex($event)" />
+  <stemma-segmented class="fit" labelledBy="person-sex-label" [options]="sexes()" [value]="p.sex" (valueChange)="setSex($event)" />
 </div>

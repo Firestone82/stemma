@@ -107,6 +107,16 @@ describe('XML format', () => {
     expect(parseTree(xml).doc.people[0].photo).toBe(doc.people[0].photo);
   });
 
+  describe('transgender', () => {
+    it('round-trips sex="transgender"', () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.people = doc.people.map((p) => (p.id === 'I12' ? { ...p, sex: 'transgender' } : p));
+      const xml = serializeTree(doc);
+      expect(xml).toContain('<person id="I12" sex="transgender">');
+      expect(roundTrip(doc)).toEqual(doc);
+    });
+  });
+
   describe('format 1.7', () => {
     it('round-trips a given name and a date of birth nobody knows', () => {
       const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));

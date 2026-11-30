@@ -1069,7 +1069,8 @@ function drawCard(c: Drawing, at: LayoutCard): string {
   const ghost = !!at.ghost;
   const unknown = nameUnknown(person);
   const sex = accentOf(person.sex);
-  const tint = c.parts.sexAccent && sex === 'male' ? palette.cardMale : c.parts.sexAccent && sex === 'female' ? palette.cardFemale : palette.card;
+  const tints = { male: palette.cardMale, female: palette.cardFemale, transgender: palette.cardTransgender, other: palette.card };
+  const tint = c.parts.sexAccent && sex ? tints[sex] : palette.card;
 
   // (The two the page is drawn around have a frame round both of them, drawn under the lines: see renderPoster.)
   let out = el('rect', {

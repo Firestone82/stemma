@@ -28,6 +28,8 @@ export const en = {
 
   'sex.female': 'Female',
   'sex.male': 'Male',
+  'sex.transgender': 'Transgender',
+  'sex.transgenderShort': 'Trans',
   'sex.other': 'Other',
   'sex.unknown': 'Unknown',
 

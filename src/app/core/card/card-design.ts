@@ -184,6 +184,6 @@ export function cardLines(
 }
 
 /** The accent for someone's sex; nothing when it is not recorded. */
-export function accentOf(sex: Sex): 'male' | 'female' | 'other' | undefined {
-  return sex === 'male' || sex === 'female' || sex === 'other' ? sex : undefined;
+export function accentOf(sex: Sex): 'male' | 'female' | 'transgender' | 'other' | undefined {
+  return sex === 'unknown' ? undefined : sex;
 }

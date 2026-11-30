@@ -102,6 +102,7 @@
     <xs:restriction base="xs:string">
       <xs:enumeration value="female"/>
       <xs:enumeration value="male"/>
+      <xs:enumeration value="transgender"/>
       <xs:enumeration value="other"/>
       <xs:enumeration value="unknown"/>
     </xs:restriction>

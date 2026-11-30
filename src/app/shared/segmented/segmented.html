@@ -6,6 +6,8 @@
       [attr.aria-checked]="o.value === value()"
       [attr.tabindex]="o.value === value() ? 0 : -1"
       [attr.lang]="o.lang"
+      [attr.title]="o.title"
+      [attr.aria-label]="o.title"
       [disabled]="disabled() || o.disabled"
       (click)="choose(o)"
       (keydown)="onKey($event, i)"

@@ -50,3 +50,9 @@ button {
   padding: 0 6px;
   font-size: 12.5px;
 }
+
+/* Many choices in a narrow row: each takes the room its word needs, so none is cut short. */
+:host(.fit) button {
+  flex: 1 1 auto;
+  padding: 0 6px;
+}

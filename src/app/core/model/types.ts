@@ -7,7 +7,7 @@
  * (a single known parent).
  */
 
-export type Sex = 'female' | 'male' | 'other' | 'unknown';
+export type Sex = 'female' | 'male' | 'transgender' | 'other' | 'unknown';
 
 export type DateQualifier = 'about' | 'before' | 'after' | 'estimated' | 'calculated';
 
@@ -606,7 +606,7 @@ export function emptyDocument(title = 'My family tree', now = new Date()): TreeD
   };
 }
 
-export const SEX_VALUES: readonly Sex[] = ['female', 'male', 'other', 'unknown'];
+export const SEX_VALUES: readonly Sex[] = ['female', 'male', 'transgender', 'other', 'unknown'];
 export const QUALIFIER_VALUES: readonly DateQualifier[] = ['about', 'before', 'after', 'estimated', 'calculated'];
 export const FAMILY_KIND_VALUES: readonly FamilyKind[] = ['marriage', 'partnership', 'unknown'];
 export const CHILD_RELATION_VALUES: readonly ChildRelation[] = ['biological', 'adopted', 'foster', 'step', 'unknown'];

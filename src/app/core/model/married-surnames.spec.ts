@@ -54,6 +54,8 @@ describe('surnames taken from husbands', () => {
         czechSurnameFor,
       ),
     ).toBe('');
+    // A transgender partner takes no surname from a husband: it is theirs to write.
+    expect(surnameFromHusband(index, { ...jana, sex: 'transgender' }, czechSurnameFor)).toBe('');
   });
 
   it('fills the surnames in, marks them as taken, and leaves them out of the file', () => {

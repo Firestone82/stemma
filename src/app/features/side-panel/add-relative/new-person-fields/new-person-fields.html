@@ -20,7 +20,7 @@
 </div>
 <div class="field">
   <span class="field-label" id="add-sex-label">{{ t('name.sex') }}</span>
-  <stemma-segmented labelledBy="add-sex-label" [options]="sexes()" [value]="sex()" (valueChange)="sexChange.emit($event)" />
+  <stemma-segmented class="fit" labelledBy="add-sex-label" [options]="sexes()" [value]="sex()" (valueChange)="sexChange.emit($event)" />
 </div>
 <div class="field">
   <label for="add-birth">{{ t('life.born') }}</label>

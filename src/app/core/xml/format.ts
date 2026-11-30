@@ -62,6 +62,7 @@ export interface FormatVersion {
  *      <savedPrints>: print settings kept for particular people, a <print> for each (its center).
  *      <part>: in a file holding a part of a tree taken out to be filled in elsewhere, how its people
  *      and families were then, so that merging it back can tell which side changed what.
+ *      sex="transgender" on <person> (an older app reads it as unknown).
  */
 export const CURRENT_FORMAT: FormatVersion = { major: 1, minor: 9 };
 
