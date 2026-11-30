@@ -118,7 +118,7 @@ export const heritage = {
     const years = c.years ? yearSpan(c.years.from, c.years.to) : '';
     /** How far the rules reach out from the middle to either side. */
     const reachOf = (r: Rect) => {
-      const half = Math.min(c.measure(c.title, titleFont), r.w * 0.5) / 2 + u * 2.4;
+      const half = Math.min(titleWidth(c, titleFont), r.w * 0.5) / 2 + u * 2.4;
       const longest = Math.max(c.subtitle ? c.measure(c.subtitle, wingFont) : 0, c.measure(drawn, wingFont), years ? c.measure(years, wingFont) : 0);
       return Math.min(r.w * 0.47, half + Math.max(u * 24, longest + u * 7));
     };
@@ -131,10 +131,10 @@ export const heritage = {
       draw(r: Rect) {
         const cx = r.x + r.w / 2;
         const maxText = r.w * 0.5;
-        const tw = c.measure(c.title, titleFont);
+        const tw = titleWidth(c, titleFont);
         const font = tw > maxText ? { ...titleFont, size: (titleFont.size * maxText) / tw } : titleFont;
         const ty = r.y + u * 1.4 + font.size * 0.9;
-        let out = el('text', { x: cx, y: ty, 'text-anchor': 'middle', ...fontAttrs(font), fill: palette.accent }, text(c.title));
+        let out = el('text', { x: cx, y: ty, 'text-anchor': 'middle', ...fontAttrs(font), fill: palette.accent }, titleText(c.title));
         // Double rules reach out from the title to both sides, a lozenge at the title and a dot at the far end.
         // On the left wing how many generations and people; on the right when it was drawn, and the years under the rule.
         const half = Math.min(tw, maxText) / 2 + u * 2.4;
@@ -264,6 +264,26 @@ function frame(c: PosterContext): { outer: Rect; inner: Rect } {
     outer: { x: o, y: o, w: w - o * 2, h: h - o * 2 },
     inner: { x: i, y: i, w: w - i * 2, h: h - i * 2 },
   };
+}
+
+/**
+ * The title's ampersands in upright Alegreya: the small caps face draws '&' as a cursive 'Et' that looks out of
+ * place among the capitals; the roman one is the same family and weight, so it sits on the line with them.
+ */
+const AMPERSAND = { 'font-family': SERIF };
+
+function titleText(title: string): string {
+  return title
+    .split(/(&)/)
+    .map((part) => (part === '&' ? el('tspan', AMPERSAND, text(part)) : text(part)))
+    .join('');
+}
+
+/** The title's width with its ampersands in the roman face. */
+function titleWidth(c: PosterContext, font: FontSpec): number {
+  const amps = c.title.split('&').length - 1;
+  const width = c.measure(c.title, font);
+  return amps ? width + amps * (c.measure('&', { ...font, family: SERIF }) - c.measure('&', font)) : width;
 }
 
 /** A ribbon banner with swallowtail ends folded behind. */
