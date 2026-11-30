@@ -1084,6 +1084,7 @@ export const cs: Catalogue = {
   'print.subtitlePlaceholder': 'Generace a počet osob, doplní se samo',
   'print.print': 'Tisk',
   'print.busy': 'Připravuji…',
+  'print.wordHint': 'Uložit rody z tohoto tisku jako dokument Word',
   'print.failed': 'Soubor se nepodařilo vytvořit.',
   'print.unsupported': 'Ukládání souborů tu není k dispozici.',
 };

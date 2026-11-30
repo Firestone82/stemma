@@ -13,3 +13,6 @@
 <button type="button" class="btn" (click)="model.output('svg')" [disabled]="!ready">
   <stemma-icon name="download" [size]="17" />{{ model.busy() === 'svg' ? t('print.busy') : 'SVG' }}
 </button>
+<button type="button" class="btn" (click)="model.output('word')" [disabled]="!ready" [title]="t('print.wordHint')">
+  <stemma-icon name="tree" [size]="17" />{{ model.busy() === 'word' ? t('print.busy') : 'Word' }}
+</button>

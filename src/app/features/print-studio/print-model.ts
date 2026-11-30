@@ -36,6 +36,7 @@ import { TreeStore } from '../../core/store/tree-store';
 import { I18n } from '../../i18n/i18n';
 import { MessageKey } from '../../i18n/locales';
 import { STATUS_LABEL } from '../../i18n/labels';
+import { ChartModel } from '../../state/chart-model';
 import { DocumentActions } from '../../state/document-actions';
 import { UiState } from '../../state/ui-state';
 import { leaders } from './group-moves';
@@ -65,7 +66,7 @@ const RELAYOUT = new Set<keyof PrintSettings>([
   'flipped',
 ]);
 
-export type PrintOutput = 'print' | 'pdf' | 'png' | 'svg';
+export type PrintOutput = 'print' | 'pdf' | 'png' | 'svg' | 'word';
 
 /** Whether two sets of print settings print the same, whatever order their keys are in. */
 export function samePrint(a: PrintSettings, b: PrintSettings): boolean {
@@ -154,6 +155,7 @@ export class PrintModel {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18n);
   private readonly injector = inject(Injector);
+  private readonly chart = inject(ChartModel);
 
   /** The browser print dialog is not available inside the artifact viewer. */
   readonly canPrint = !this.files.hosted;
@@ -1124,10 +1126,30 @@ export class PrintModel {
     this.ui.clearPrintOmitted();
   }
 
+  /**
+   * The families the Word document of this print sets out in full (see DocumentActions.saveFamilyDocument): those
+   * of everyone on the page, the same as the families' names on it.
+   */
+  readonly wordFamilies = computed(() => {
+    const keyOf = this.chart.familyKeyOf();
+    return [...new Set((this.poster()?.shown ?? []).map((id) => keyOf.get(id) ?? ''))];
+  });
+
   async output(kind: PrintOutput): Promise<void> {
     const p = this.poster();
     if (!p || this.busy()) return;
     const base = this.settings().title?.trim() || this.store.doc().meta.title;
+    if (kind === 'word') {
+      this.busy.set(kind);
+      try {
+        await this.injector.get(DocumentActions).saveFamilyDocument(this.wordFamilies());
+      } catch {
+        this.toast.error(this.i18n.t('print.failed'));
+      } finally {
+        this.busy.set(null);
+      }
+      return;
+    }
     if (kind === 'print') {
       // The window must be opened by the click itself, before any waiting, or the browser blocks it.
       const win = window.open('', 'stemma-print');
