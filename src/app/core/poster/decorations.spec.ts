@@ -1,3 +1,5 @@
+import { DECORATION_KINDS } from '../model/types';
+import { MOTIFS } from './decoration-motifs';
 import { autoDecorations, decorationPlaces, drawDecorations, placeDecorations, sprays } from './decorations';
 
 describe('poster decorations', () => {
@@ -81,6 +83,30 @@ describe('poster decorations', () => {
     expect(sprig.y + sprig.h).toBeCloseTo(380);
     expect(bough.x + bough.w).toBeCloseTo(580);
     expect(decorationPlaces([sprig], { w: 600, h: 400 })[0]).toMatchObject({ kind: 'sprig', size: 0.25, rooted: true });
+  });
+
+  it('draws a meadow wider with more flowers, as tall as ever, and keeps how much wider', () => {
+    const border = { x: 0, y: 0, w: 600, h: 400 };
+    const [narrow, wide] = placeDecorations(
+      [
+        { kind: 'meadow', x: 0, y: 0.5, size: 0.2 },
+        { kind: 'meadow', x: 0, y: 0.5, size: 0.2, stretch: 2.5 },
+      ],
+      { w: 600, h: 400 },
+      border,
+    );
+    expect(wide.h).toBeCloseTo(narrow.h);
+    expect(wide.w).toBeCloseTo(narrow.w * 2.5);
+    const flowers = (svg: string) => (svg.match(/A2,2 0 1 0/g) ?? []).length;
+    expect(flowers(drawDecorations([wide]))).toBeGreaterThan(flowers(drawDecorations([narrow])) * 2);
+    expect(decorationPlaces([wide], { w: 600, h: 400 })[0].stretch).toBeCloseTo(2.5);
+    // A drawing that cannot be drawn wider keeps its shape.
+    const [sprig] = placeDecorations([{ kind: 'sprig', x: 0, y: 0, size: 0.2, stretch: 3 }], { w: 600, h: 400 }, border);
+    expect(sprig.w / sprig.h).toBeCloseTo(160 / 180);
+  });
+
+  it('grows every drawing out of a side of the border', () => {
+    for (const kind of DECORATION_KINDS) expect(MOTIFS[kind].root).not.toBeNull();
   });
 
   it('hangs a garland from the top of the border', () => {

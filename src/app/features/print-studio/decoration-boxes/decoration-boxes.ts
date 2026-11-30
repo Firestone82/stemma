@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DecorationInk, DecorationKind, DecorationPlace, LegendBox } from '../../../core/model/types';
-import { drawDecorations, placeDecorations } from '../../../core/poster/decorations';
+import { drawDecorations, placeDecorations, stretchOf } from '../../../core/poster/decorations';
+import { SnapBox, SnapGap, SnapLine, SnapOptions, snapBox } from './decoration-snap';
 import { MOTIFS, rootSide } from '../../../core/poster/decoration-motifs';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
@@ -9,6 +10,8 @@ import { MessageKey } from '../../../i18n/locales';
 export type DecorationBox = DecorationPlace & { w: number; h: number };
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
+/** A side dragged to draw an ornament wider or narrower, as tall as ever. */
+type Side = 'e' | 'w';
 
 /** What each drawing is called. */
 export const DECORATION_LABELS: Readonly<Record<DecorationKind, MessageKey>> = {
@@ -17,13 +20,23 @@ export const DECORATION_LABELS: Readonly<Record<DecorationKind, MessageKey>> = {
   sprig: 'print.decoration.sprig',
   fern: 'print.decoration.fern',
   meadow: 'print.decoration.meadow',
+  vine: 'print.decoration.vine',
+  bud: 'print.decoration.bud',
   garland: 'print.decoration.garland',
+  willow: 'print.decoration.willow',
   laurel: 'print.decoration.laurel',
+  tendril: 'print.decoration.tendril',
   spray: 'print.decoration.spray',
 };
 
 /** How near the border (as a share of the page's shorter side) an ornament that can grow out of it is put onto it. */
 const ROOT_SNAP = 0.025;
+/** How near (as a share of the page's shorter side) a box is pulled into line or into a gap, and the usual gap kept. */
+const SNAP_REACH = 0.012;
+const SNAP_GAP = 0.02;
+/** The narrowest and the widest a drawing that can be drawn wider is drawn, as many times as wide as it is. */
+const MIN_STRETCH = 0.5;
+const MAX_STRETCH = 12;
 /** The smallest and the biggest an ornament can be made, as a share of the page's shorter side. */
 const MIN_SIZE = 0.03;
 const MAX_SIZE = 0.8;
@@ -57,6 +70,10 @@ export class DecorationBoxes {
   readonly ink = input<DecorationInk | undefined>(undefined);
   /** An ornament about to be added (the add menu's choice under the pointer): drawn faintly where it would go. */
   readonly ghost = input<DecorationBox | null>(null);
+  /** The other boxes on the page an ornament is lined up with while moved: the title's, the families' names'. */
+  readonly others = input<readonly LegendBox[]>([]);
+  /** How big the page is on paper, in millimetres, for the gaps' widths shown while moving; none on screen pages. */
+  readonly pageMm = input<{ w: number; h: number } | null>(null);
   /** The ornaments as they are to be kept, after one was moved, resized or removed. */
   readonly placed = output<DecorationPlace[]>();
   /** An ornament's menu was asked for (right click): which one, and where. */
@@ -71,7 +88,26 @@ export class DecorationBoxes {
   protected readonly selected = signal<number | null>(null);
   /** The ornament being dragged, where it is now. */
   private readonly draft = signal<{ index: number; item: DecorationBox } | null>(null);
-  private drag: { id: number; index: number; what: 'move' | Corner; x: number; y: number; start: DecorationBox; moved: boolean } | null = null;
+  private drag: {
+    id: number;
+    index: number;
+    what: 'move' | Corner | Side;
+    x: number;
+    y: number;
+    start: DecorationBox;
+    moved: boolean;
+    /** What it lines up with: the other ornaments, the title and the names, the cards. */
+    targets: SnapBox[];
+  } | null = null;
+  /** While an ornament is moved: what it is lined up with, and the gaps it keeps, measured. */
+  protected readonly snapLines = signal<readonly SnapLine[]>([]);
+  protected readonly snapGaps = signal<readonly SnapGap[]>([]);
+  protected readonly sides: readonly Side[] = ['e', 'w'];
+
+  /** Whether an ornament can be drawn wider without growing taller. */
+  protected stretches(kind: DecorationKind): boolean {
+    return !!MOTIFS[kind].stretches;
+  }
   protected readonly dragging = signal(false);
   /** Where the ornament about to be added would go, as shares of the page. */
   protected readonly ghostBox = signal<LegendBox | null>(null);
@@ -122,19 +158,19 @@ export class DecorationBoxes {
     });
   }
 
-  /** The ornament's drawing on the page moved to where its box is. */
+  /** The ornament's drawing on the page drawn again where its box is, as wide as the box. */
   private showAt(index: number, item: DecorationBox): void {
     const g = this.page()?.querySelector<SVGGElement>(`g[data-decoration="${index}"]`);
     const W = this.pageWidth();
     const H = this.pageHeight();
     if (!g || !W || !H) return;
-    const motif = MOTIFS[item.kind];
-    const x = item.x * W;
-    const y = item.y * H;
-    const h = item.h * H;
-    const k = h / motif.h;
-    const w = motif.w * k;
-    g.setAttribute('transform', `translate(${x + (item.flip ? w : 0)},${y}) scale(${item.flip ? -k : k},${k})`);
+    const placed = { kind: item.kind, x: item.x * W, y: item.y * H, w: item.w * W, h: item.h * H, flip: !!item.flip, rooted: !!item.rooted };
+    const holder = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    holder.innerHTML = drawDecorations([placed], this.ink());
+    const fresh = holder.firstElementChild;
+    if (!fresh) return;
+    fresh.setAttribute('data-decoration', String(index));
+    g.replaceWith(fresh);
   }
 
   /** An ornament at `size` (a share of the shorter side): its width and height as shares of the page. */
@@ -142,7 +178,7 @@ export class DecorationBoxes {
     const motif = MOTIFS[item.kind];
     const short = this.short();
     const h = size * short.y;
-    const w = (motif.w / motif.h) * size * short.x;
+    const w = (motif.w / motif.h) * size * short.x * stretchOf(item);
     return { ...item, size, w, h };
   }
 
@@ -166,7 +202,7 @@ export class DecorationBoxes {
     return { ...item, rooted: false };
   }
 
-  protected onDown(event: PointerEvent, index: number, what: 'move' | Corner): void {
+  protected onDown(event: PointerEvent, index: number, what: 'move' | Corner | Side): void {
     event.stopPropagation();
     if (event.button !== 0 || this.drag) return;
     event.preventDefault();
@@ -175,7 +211,7 @@ export class DecorationBoxes {
     (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box')?.setPointerCapture(event.pointerId);
     this.selected.set(index);
     (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box')?.focus({ preventScroll: true });
-    this.drag = { id: event.pointerId, index, what, x: event.clientX, y: event.clientY, start: item, moved: false };
+    this.drag = { id: event.pointerId, index, what, x: event.clientX, y: event.clientY, start: item, moved: false, targets: this.targets(index) };
   }
 
   protected onMove(event: PointerEvent): void {
@@ -195,9 +231,40 @@ export class DecorationBoxes {
       // Kept on the page; Alt held: wherever the pointer puts it, not onto the border.
       // Inside the border: nothing reaches past the frame onto the edge of the paper.
       const b = this.border() ?? { x: 0, y: 0, w: 1, h: 1 };
-      const x = Math.min(b.x + b.w - s.w, Math.max(b.x, s.x + dx));
-      const y = Math.min(b.y + b.h - s.h, Math.max(b.y, s.y + dy));
-      item = this.rooted({ ...s, x, y }, event.altKey);
+      const inside = (x: number, y: number) => ({
+        x: Math.min(b.x + b.w - s.w, Math.max(b.x, x)),
+        y: Math.min(b.y + b.h - s.h, Math.max(b.y, y)),
+      });
+      let at = inside(s.x + dx, s.y + dy);
+      // Lined up with the boxes about it, or a gap away from one beside it (Alt held: not).
+      if (!event.altKey) {
+        const snapped = snapBox({ ...s, ...at }, d.targets, this.snapOptions());
+        at = inside(snapped.x, snapped.y);
+        this.snapLines.set(snapped.lines);
+        this.snapGaps.set(snapped.gaps);
+      } else {
+        this.clearSnap();
+      }
+      item = this.rooted({ ...s, ...at }, event.altKey);
+    } else if (d.what === 'e' || d.what === 'w') {
+      // A side dragged: wider or narrower, as tall as ever; the other side stays.
+      const b = this.border() ?? { x: 0, y: 0, w: 1, h: 1 };
+      const base = s.w / stretchOf(s);
+      const west = d.what === 'w';
+      let edge = west ? Math.max(b.x, s.x + dx) : Math.min(b.x + b.w, s.x + s.w + dx);
+      // The side moved lined up with the edges about it (Alt held: not).
+      if (!event.altKey) {
+        const reach = SNAP_REACH * this.short().x;
+        const edges = d.targets.flatMap((o) => [o.x, o.x + o.w]).concat([b.x, b.x + b.w]);
+        const near = edges.filter((e) => Math.abs(e - edge) < reach).sort((p, q) => Math.abs(p - edge) - Math.abs(q - edge))[0];
+        if (near !== undefined) edge = near;
+        const o = near === undefined ? undefined : d.targets.find((t) => t.x === near || t.x + t.w === near);
+        this.snapLines.set(
+          near === undefined ? [] : [{ x1: near, y1: Math.min(s.y, o?.y ?? s.y), x2: near, y2: Math.max(s.y + s.h, o ? o.y + o.h : s.y + s.h) }],
+        );
+      }
+      const w = Math.min(base * MAX_STRETCH, Math.max(base * MIN_STRETCH, west ? s.x + s.w - edge : edge - s.x));
+      item = { ...s, w, x: west ? s.x + s.w - w : s.x, stretch: w / base };
     } else {
       // A corner dragged: the opposite corner stays, the drawing keeps its shape.
       const left = d.what.endsWith('w');
@@ -223,8 +290,38 @@ export class DecorationBoxes {
     event.stopPropagation();
     this.drag = null;
     this.dragging.set(false);
+    this.clearSnap();
     const draft = this.draft();
     if (d.moved && draft) this.keep(this.items().map((item, i) => (i === draft.index ? draft.item : item)));
+  }
+
+  private clearSnap(): void {
+    if (this.snapLines().length) this.snapLines.set([]);
+    if (this.snapGaps().length) this.snapGaps.set([]);
+  }
+
+  private snapOptions(): SnapOptions {
+    const short = this.short();
+    return {
+      reach: { x: SNAP_REACH * short.x, y: SNAP_REACH * short.y },
+      gap: { x: SNAP_GAP * short.x, y: SNAP_GAP * short.y },
+      mm: this.pageMm(),
+    };
+  }
+
+  /** What an ornament being moved lines up with: the other ornaments, the title and the names, the cards on the page. */
+  private targets(index: number): SnapBox[] {
+    const out: SnapBox[] = this.boxes().filter((_, i) => i !== index);
+    out.push(...this.others());
+    const page = this.host.nativeElement.getBoundingClientRect();
+    if (page.width && page.height) {
+      for (const card of this.page()?.querySelectorAll('svg [data-person]') ?? []) {
+        const r = card.getBoundingClientRect();
+        if (r.width && r.height)
+          out.push({ x: (r.left - page.left) / page.width, y: (r.top - page.top) / page.height, w: r.width / page.width, h: r.height / page.height });
+      }
+    }
+    return out;
   }
 
   protected onContextMenu(event: MouseEvent, index: number): void {
@@ -274,6 +371,8 @@ export class DecorationBoxes {
 /** An ornament as it is kept, without the width and height the preview works with. */
 export function toPlace(d: DecorationBox): DecorationPlace {
   const place: DecorationPlace = { kind: d.kind, x: round(d.x), y: round(d.y), size: round(d.size) };
+  const stretch = stretchOf(d);
+  if (stretch !== 1) place.stretch = Math.round(stretch * 1000) / 1000;
   if (d.flip) place.flip = true;
   if (d.rooted) place.rooted = true;
   return place;

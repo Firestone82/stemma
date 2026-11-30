@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DECORATION_KINDS, DecorationKind, DecorationPlace } from '../../../core/model/types';
 import { MOTIFS } from '../../../core/poster/decoration-motifs';
 import { I18n } from '../../../i18n/i18n';
+import { MessageKey } from '../../../i18n/locales';
 import { ContextMenu } from '../context-menu/context-menu';
 import { DECORATION_LABELS, DecorationBox, toPlace } from '../decoration-boxes/decoration-boxes';
 import { PrintModel } from '../print-model';
@@ -13,8 +14,12 @@ const NEW_SIZE: Readonly<Record<DecorationKind, number>> = {
   sprig: 0.2,
   fern: 0.22,
   meadow: 0.1,
+  vine: 0.07,
+  bud: 0.14,
   garland: 0.12,
+  willow: 0.2,
   laurel: 0.13,
+  tendril: 0.1,
   spray: 0.08,
 };
 /** How near the border (a share of the page's shorter side) a new ornament that can grow out of it is put onto it. */
@@ -38,7 +43,12 @@ export class DecorationMenu {
 
   /** The menu open: an ornament's (by its place in the list) or the page's (where it was asked for, as shares of the page). */
   protected readonly open = signal<{ x: number; y: number; index?: number; at?: { x: number; y: number } } | null>(null);
-  protected readonly kinds = DECORATION_KINDS;
+  /** The drawings in the add menu, by the side of the page they grow from, so ones that go together sit together. */
+  protected readonly groups: readonly { label: MessageKey; kinds: DecorationKind[] }[] = [
+    { label: 'print.decoration.fromFoot', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'bottom') },
+    { label: 'print.decoration.fromSide', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'left') },
+    { label: 'print.decoration.fromTop', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'top') },
+  ];
   protected readonly labels = DECORATION_LABELS;
 
   isOpen(): boolean {

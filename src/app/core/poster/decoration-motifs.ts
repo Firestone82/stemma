@@ -18,7 +18,12 @@ export interface Motif {
   /** Drawn as it is (not mirrored), the side it grows from. */
   root: 'left' | 'bottom' | 'top' | null;
   opacity: number;
-  draw(): string;
+  /**
+   * Whether it can be drawn wider without growing taller (a meadow gets more flowers, a garland more swags): the
+   * width it is drawn at, in its own units, is then handed to `draw`.
+   */
+  stretches?: boolean;
+  draw(width?: number): string;
 }
 
 /** A branch growing in from a side of the page, up and over. */
@@ -162,25 +167,25 @@ function leavesAlong(curve: [P, P, P, P], ts: readonly number[], len: (t: number
     .join('');
 }
 
-/** A small spray of leaves on a curved stem, a few berries at its foot, standing free in a gap. */
+/** A small spray of leaves on a curved stem, a few berries at its foot, growing in from a side of the page. */
 const spray: Motif = {
   w: 112,
   h: 72,
-  root: null,
+  root: 'left',
   opacity: 0.55,
   draw: () => {
     const stem: [P, P, P, P] = [
-      { x: 14, y: 62 },
-      { x: 40, y: 60 },
-      { x: 74, y: 44 },
+      { x: 0, y: 66 },
+      { x: 34, y: 62 },
+      { x: 72, y: 44 },
       { x: 104, y: 12 },
     ];
     return (
       el('path', { d: cubicPath(...stem), 'stroke-width': 2.6 }) +
       el('path', { d: leavesAlong(stem, [0.3, 0.48, 0.64, 0.8, 0.93], (t) => 20 - t * 9, 48, false) + leaf(104, 12, -48, 12), 'stroke-width': 1.6 }) +
       `<g opacity="0.85">` +
-      berry(22, 61, -6, -9, 3.2) +
-      berry(22, 61, 2, -11, 2.8) +
+      berry(16, 64, -4, -10, 3.2) +
+      berry(16, 64, 4, -11, 2.8) +
       `</g>`
     );
   },
@@ -209,54 +214,73 @@ const fern: Motif = {
   },
 };
 
-/** A vine hanging from the top of the page in a swag, berries at its lowest point. */
+/** One swag of a garland, from `x0` to `x1` along the top, dipping `dip` low, berries at its lowest point. */
+function swag(x0: number, x1: number, dip: number): { stem: string; leaves: string; berries: string } {
+  const w = x1 - x0;
+  const mid = x0 + w / 2;
+  const left: [P, P, P, P] = [
+    { x: x0, y: 0 },
+    { x: x0 + w * 0.04, y: dip * 0.55 },
+    { x: x0 + w * 0.26, y: dip },
+    { x: mid, y: dip },
+  ];
+  const right: [P, P, P, P] = [
+    { x: mid, y: dip },
+    { x: x1 - w * 0.26, y: dip },
+    { x: x1 - w * 0.04, y: dip * 0.55 },
+    { x: x1, y: 0 },
+  ];
+  const ts = [0.24, 0.46, 0.68, 0.88];
+  return {
+    stem: cubicPath(...left) + cubicPath(...right).replace(/^M[^C]+/, ''),
+    leaves:
+      leavesAlong(left, ts, () => 17, 55, false) +
+      leavesAlong(
+        right,
+        ts.map((t) => 1 - t),
+        () => 17,
+        -55,
+        false,
+      ),
+    berries: berry(mid, dip, -6, 11, 3.2) + berry(mid, dip, 2, 14, 3) + berry(mid, dip, 9, 9, 2.8),
+  };
+}
+
+/** A garland hanging from the top of the page in swags; drawn wider, it has more of them. */
 const garland: Motif = {
   w: 240,
   h: 96,
   root: 'top',
   opacity: 0.6,
-  draw: () => {
-    const left: [P, P, P, P] = [
-      { x: 18, y: 0 },
-      { x: 26, y: 36 },
-      { x: 78, y: 70 },
-      { x: 124, y: 66 },
-    ];
-    const right: [P, P, P, P] = [
-      { x: 124, y: 66 },
-      { x: 168, y: 62 },
-      { x: 204, y: 34 },
-      { x: 222, y: 4 },
-    ];
-    const ts = [0.22, 0.4, 0.58, 0.76, 0.92];
+  stretches: true,
+  draw: (width = 240) => {
+    const count = Math.max(1, Math.round(width / 220));
+    const each = width / count;
+    const parts = Array.from({ length: count }, (_, i) => swag(i * each + 6, (i + 1) * each - 6, 66));
     return (
-      el('path', { d: cubicPath(...left) + cubicPath(...right).replace(/^M[^C]+/, '') + 'M222,4Q230,0 232,8Q232,14 226,12', 'stroke-width': 2.7 }) +
-      el('path', { d: leavesAlong(left, ts, () => 18, 55, false) + leavesAlong(right, ts.slice(0, 4), () => 17, 55, false), 'stroke-width': 1.55 }) +
-      `<g opacity="0.85">` +
-      berry(124, 66, -6, 12, 3.4) +
-      berry(124, 66, 2, 15, 3.2) +
-      berry(124, 66, 9, 10, 3) +
-      `</g>`
+      el('path', { d: parts.map((p) => p.stem).join(''), 'stroke-width': 2.7 }) +
+      el('path', { d: parts.map((p) => p.leaves).join(''), 'stroke-width': 1.55 }) +
+      `<g opacity="0.85">${parts.map((p) => p.berries).join('')}</g>`
     );
   },
 };
 
-/** Two laurel branches meeting at their foot, standing free like a half wreath. */
+/** Two laurel branches meeting at their foot, standing on the foot of the page like a half wreath. */
 const laurel: Motif = {
   w: 140,
   h: 112,
-  root: null,
+  root: 'bottom',
   opacity: 0.58,
   draw: () => {
     const branch = (sign: 1 | -1): [P, P, P, P] => [
-      { x: 70 - sign * 4, y: 106 },
-      { x: 70 - sign * 44, y: 104 },
+      { x: 70 - sign * 4, y: 108 },
+      { x: 70 - sign * 44, y: 106 },
       { x: 70 - sign * 64, y: 66 },
       { x: 70 - sign * 50, y: 12 },
     ];
     const ts = [0.2, 0.34, 0.48, 0.62, 0.76, 0.9];
     return (
-      el('path', { d: cubicPath(...branch(1)) + cubicPath(...branch(-1)) + 'M66,106L76,110M74,106L64,110', 'stroke-width': 2.4 }) +
+      el('path', { d: cubicPath(...branch(1)) + cubicPath(...branch(-1)) + 'M66,104L74,112M74,104L66,112', 'stroke-width': 2.4 }) +
       el('path', { d: leavesAlong(branch(1), ts, () => 17, 38, true) + leavesAlong(branch(-1), ts, () => 17, 38, true), 'stroke-width': 1.5 }) +
       `<g opacity="0.85">` +
       berry(70, 104, -3, -9, 3) +
@@ -266,32 +290,159 @@ const laurel: Motif = {
   },
 };
 
-/** A strip of meadow along the foot of the page: grass, and three small flowers on their stalks. */
+/** A small five-petalled flower with its middle. */
+function flower(x: number, y: number, r: number): string {
+  return (
+    [0, 72, 144, 216, 288].map((deg) => leaf(x, y, deg - 90, r)).join('') + `M${n(x + 2)},${n(y)}A2,2 0 1 0 ${n(x - 2)},${n(y)}A2,2 0 1 0 ${n(x + 2)},${n(y)}`
+  );
+}
+
+/** The same "random" number for the same seed, so a drawing comes out the same every time. */
+const wobble = (seed: number) => {
+  const v = Math.sin(seed * 12.9898) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** A strip of meadow along the foot of the page: grass, and small flowers on their stalks; drawn wider, it has more. */
 const meadow: Motif = {
   w: 200,
   h: 92,
   root: 'bottom',
   opacity: 0.6,
+  stretches: true,
+  draw: (width = 200) => {
+    const count = Math.max(1, Math.round(width / 66));
+    const step = width / count;
+    let stalks = '';
+    let heads = '';
+    for (let i = 0; i < count; i++) {
+      const x = step * (i + 0.5) + (wobble(i + 1) - 0.5) * step * 0.3;
+      const top = 18 + wobble(i + 7) * 30;
+      const lean = (wobble(i + 3) - 0.5) * 12;
+      stalks += `M${n(x)},92C${n(x)},${n(72)} ${n(x - lean)},${n(top + 24)} ${n(x + lean * 0.4)},${n(top)}`;
+      heads += flower(x + lean * 0.4, top, 10 + wobble(i + 5) * 3) + leaf(x - lean * 0.2, top + 34, i % 2 ? -30 : -150, 14);
+    }
+    // Tufts of grass between the stalks.
+    const tufts = Math.max(2, Math.round(width / 24));
+    for (let i = 0; i < tufts; i++) {
+      const x = (width / tufts) * (i + 0.5);
+      const side = i % 2 ? 1 : -1;
+      stalks += `M${n(x)},92Q${n(x + side * 3)},80 ${n(x + side * 8)},${n(70 + wobble(i + 11) * 8)}`;
+    }
+    return el('path', { d: stalks, 'stroke-width': 2.2 }) + el('path', { d: heads, 'stroke-width': 1.5 });
+  },
+};
+
+/** A leafy vine running along the foot of the page in a gentle wave, berries here and there; drawn wider, it runs on. */
+const vine: Motif = {
+  w: 240,
+  h: 60,
+  root: 'bottom',
+  opacity: 0.6,
+  stretches: true,
+  draw: (width = 240) => {
+    const waves = Math.max(1, Math.round(width / 120));
+    const each = width / waves;
+    let stem = '';
+    let leaves = '';
+    let berries = '';
+    for (let i = 0; i < waves; i++) {
+      const x0 = i * each;
+      const up = i % 2 === 0;
+      const curve: [P, P, P, P] = [
+        { x: x0, y: i === 0 ? 60 : 46 },
+        { x: x0 + each * 0.3, y: up ? 10 : 62 },
+        { x: x0 + each * 0.7, y: up ? 10 : 62 },
+        { x: x0 + each, y: 46 },
+      ];
+      stem += i === 0 ? cubicPath(...curve) : cubicPath(...curve).replace(/^M[^C]+/, '');
+      leaves += leavesAlong(curve, [0.2, 0.42, 0.64, 0.86], () => 15, 52, false);
+      if (i % 2 === 1) berries += berry(x0 + each / 2, 58, 3, -10, 2.8) + berry(x0 + each / 2, 58, -5, -9, 2.6);
+    }
+    return el('path', { d: stem, 'stroke-width': 2.4 }) + el('path', { d: leaves, 'stroke-width': 1.5 }) + `<g opacity="0.85">${berries}</g>`;
+  },
+};
+
+/** A short tendril curling in from a side of the page, with a few leaves. */
+const tendril: Motif = {
+  w: 120,
+  h: 90,
+  root: 'left',
+  opacity: 0.58,
   draw: () => {
-    const flower = (x: number, y: number, r: number) =>
-      [0, 72, 144, 216, 288].map((deg) => leaf(x, y, deg - 90, r)).join('') + `M${x + 2},${y}A2,2 0 1 0 ${x - 2},${y}A2,2 0 1 0 ${x + 2},${y}`;
+    const stem: [P, P, P, P] = [
+      { x: 0, y: 70 },
+      { x: 40, y: 72 },
+      { x: 76, y: 50 },
+      { x: 88, y: 26 },
+    ];
     return (
-      // The flowers' stalks, and the grass.
-      el('path', {
-        d:
-          'M48,92C48,72 42,52 46,34M108,92C110,70 116,50 112,22M160,92C158,76 152,62 156,48' +
-          'M10,92Q14,80 8,70M22,92Q24,78 32,70M66,92Q64,82 58,74M80,92Q84,80 92,74M130,92Q128,80 122,72M140,92Q146,82 150,78M178,92Q180,82 188,76M192,92Q190,84 184,80',
-        'stroke-width': 2.2,
-      }) +
-      el('path', {
-        d: flower(46, 30, 11) + flower(112, 18, 13) + flower(156, 44, 10) + leaf(46, 64, -150, 14) + leaf(111, 58, -30, 16) + leaf(156, 70, -150, 12),
-        'stroke-width': 1.5,
-      })
+      el('path', { d: cubicPath(...stem) + 'M88,26C94,10 112,12 112,26C112,38 98,40 96,30C95,24 102,22 104,27', 'stroke-width': 2.3 }) +
+      el('path', { d: leavesAlong(stem, [0.25, 0.45, 0.65, 0.82], (t) => 19 - t * 6, 50, false), 'stroke-width': 1.5 })
     );
   },
 };
 
-export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = { bough, trail, sprig, fern, meadow, garland, laurel, spray };
+/** A single flower on a tall stalk with two leaves, standing on the foot of the page: to go beside a meadow or a fern. */
+const bud: Motif = {
+  w: 50,
+  h: 130,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () =>
+    el('path', { d: 'M25,130C25,100 20,64 26,26M18,130Q15,120 9,114M32,130Q35,121 41,117', 'stroke-width': 2.2 }) +
+    el('path', { d: flower(26, 22, 13) + leaf(24, 92, -150, 18) + leaf(23, 70, -30, 16), 'stroke-width': 1.5 }),
+};
+
+/** A weeping branch hanging down from the top of the page, its leaves trailing. */
+const willow: Motif = {
+  w: 150,
+  h: 170,
+  root: 'top',
+  opacity: 0.58,
+  draw: () => {
+    const strands: [P, P, P, P][] = [
+      [
+        { x: 40, y: 0 },
+        { x: 60, y: 30 },
+        { x: 60, y: 90 },
+        { x: 46, y: 160 },
+      ],
+      [
+        { x: 40, y: 0 },
+        { x: 80, y: 20 },
+        { x: 104, y: 70 },
+        { x: 100, y: 130 },
+      ],
+      [
+        { x: 40, y: 0 },
+        { x: 100, y: 10 },
+        { x: 136, y: 40 },
+        { x: 140, y: 88 },
+      ],
+    ];
+    const ts = [0.25, 0.4, 0.55, 0.7, 0.85, 0.97];
+    return (
+      el('path', { d: strands.map((c) => cubicPath(...c)).join(''), 'stroke-width': 2.2 }) +
+      el('path', { d: strands.map((c) => leavesAlong(c, ts, () => 14, 28, true)).join(''), 'stroke-width': 1.4 })
+    );
+  },
+};
+
+export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = {
+  bough,
+  trail,
+  sprig,
+  fern,
+  meadow,
+  vine,
+  bud,
+  garland,
+  willow,
+  laurel,
+  tendril,
+  spray,
+};
 
 /** The side of the page a motif grows from, as it is placed (a mirrored bough grows from the right). */
 export function rootSide(kind: DecorationKind, flip = false): 'left' | 'right' | 'bottom' | 'top' | null {

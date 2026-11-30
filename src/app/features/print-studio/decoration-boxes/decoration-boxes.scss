@@ -74,6 +74,56 @@
     right: -6px;
     cursor: nwse-resize;
   }
+
+  /* The middle of a side: drawn wider or narrower, as tall as ever. */
+  &.side {
+    top: calc(50% - 7px);
+    width: 8px;
+    height: 14px;
+    cursor: ew-resize;
+  }
+  &.e {
+    right: -5px;
+  }
+  &.w {
+    left: -5px;
+  }
+}
+
+/* While an ornament is moved: what it lines up with, and the gaps it keeps with their widths. */
+.snap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+
+  line {
+    stroke: color-mix(in srgb, var(--focus) 70%, transparent);
+    stroke-width: 1px;
+    stroke-dasharray: 4 3;
+    vector-effect: non-scaling-stroke;
+  }
+
+  line.gap {
+    stroke: #d6336c;
+    stroke-dasharray: none;
+    stroke-width: 1.5px;
+  }
+}
+
+.gap-label {
+  position: absolute;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #d6336c;
+  color: #fff;
+  font-size: 10px;
+  line-height: 15px;
+  white-space: nowrap;
+  transform: translate(-50%, -120%);
+  pointer-events: none;
 }
 
 /* Where an ornament about to be added would go (the add menu's choice under the pointer). */

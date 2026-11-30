@@ -53,6 +53,8 @@ export class PrintPreview {
   readonly border = input<LegendBox | null>(null);
   /** An ornament about to be added, drawn faintly where it would go (see DecorationMenu.preview). */
   readonly decorationGhost = input<DecorationBox | null>(null);
+  /** How big the page is on paper, in millimetres (none on a page that is not paper): gaps are measured in it. */
+  readonly pageMm = input<{ w: number; h: number } | null>(null);
   /** How strongly the ornaments are drawn (PrintSettings.decorationInk). */
   readonly decorationInk = input<DecorationInk | undefined>(undefined);
   /** The ornaments as they are to be kept, after one was moved, resized or removed. */

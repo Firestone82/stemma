@@ -192,10 +192,11 @@ describe('XML format', () => {
         decorations: [
           { kind: 'bough', x: 0.0123, y: 0.4, size: 0.31, rooted: true, flip: true },
           { kind: 'spray', x: 0.5, y: 0.25, size: 0.06 },
+          { kind: 'meadow', x: 0.2, y: 0.8, size: 0.1, rooted: true, stretch: 2.5 },
         ],
       };
       const xml = serializeTree(doc);
-      expect(xml).toContain('decorations="bough:0.0123,0.4,0.31,fr spray:0.5,0.25,0.06"');
+      expect(xml).toContain('decorations="bough:0.0123,0.4,0.31,fr spray:0.5,0.25,0.06 meadow:0.2,0.8,0.1,r,2.5"');
       expect(roundTrip(doc)).toEqual(doc);
       const none = { ...doc, print: { ...doc.print, decorations: [] } };
       expect(serializeTree(none)).toContain('decorations="none"');

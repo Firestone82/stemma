@@ -978,12 +978,14 @@ export function parseDecorations(text: string | null): DecorationPlace[] | undef
     const cut = part.indexOf(':');
     const kind = part.slice(0, cut) as DecorationKind;
     if (cut <= 0 || !DECORATION_KINDS.includes(kind)) continue;
-    const [xs, ys, sizes, flags = ''] = part.slice(cut + 1).split(',');
+    const [xs, ys, sizes, flags = '', stretch] = part.slice(cut + 1).split(',');
     const [x, y, size] = [xs, ys, sizes].map(Number);
     if (![x, y, size].every(Number.isFinite) || size <= 0) continue;
     const place: DecorationPlace = { kind, x: clamp01(x), y: clamp01(y), size: Math.min(1, size) };
     if (flags.includes('f')) place.flip = true;
     if (flags.includes('r')) place.rooted = true;
+    const wide = Number(stretch);
+    if (stretch && Number.isFinite(wide) && wide > 0 && wide !== 1) place.stretch = Math.min(20, wide);
     out.push(place);
   }
   return out.length || text.trim() === 'none' ? out : undefined;
