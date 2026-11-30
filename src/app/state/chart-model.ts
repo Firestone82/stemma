@@ -2,7 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { ColorAssignment, Tincture, assignColors, preferredSpelling } from '../core/colors/tinctures';
 import { Kin, kinship } from '../core/kinship/kinship';
 import { ChartLanguage, chartLanguage, kinLabel, surnameLinesIn } from '../core/lang/language';
-import { CardDesign, CardParts, cardDesign } from '../core/card/card-design';
+import { CardDesign, CardParts, cardDesign, fitFormer, formerGivenOf } from '../core/card/card-design';
 import { Layouter } from '../core/layout/engine';
 import { chartAnchor } from '../core/layout/structure';
 import { fitLayout } from '../core/layout/fit';
@@ -27,6 +27,10 @@ import { focusedScope } from '../core/model/focused-view';
 
 export interface CardLabel {
   given: string;
+  /** A transgender person's original given name, after the current one; empty for anyone else. */
+  former: string;
+  /** Where the original name starts, from the card's left edge. */
+  formerX: number;
   surname: string;
   /** The surname at birth when it differs from the surname: "née Barlow". */
   birth: string;
@@ -372,7 +376,7 @@ export class ChartModel {
     const d = this.design();
     const font = (f: { family: string; size: number; weight: number; style?: string }) =>
       `${f.style === 'italic' ? 'italic ' : ''}${f.weight} ${f.size}px ${f.family}`;
-    const fonts = { given: font(d.given), surname: font(d.surname), birth: font(d.birth), dates: font(d.dates), kin: font(d.kin) };
+    const fonts = { given: font(d.given), former: font(d.former), surname: font(d.surname), birth: font(d.birth), dates: font(d.dates), kin: font(d.kin) };
     const problems = this.checks.byPerson();
     const out = new Map<string, CardLabel>();
     for (const p of doc.people) {
@@ -382,12 +386,18 @@ export class ChartModel {
       const dates = view.dates === 'full' ? this.fitting(lang.lifespan(p, true), years, fonts.dates, d.textW) : years;
       const relation = relations.get(p.id) ?? '';
       const unknown = nameUnknown(p);
-      const title = [displayName(p, lang.unknown(p.sex)), relation, years].filter(Boolean).join(', ');
+      const title = [displayName(p, lang.unknown(p.sex)) + (formerGivenOf(p) ? ` (${formerGivenOf(p)})` : ''), relation, years].filter(Boolean).join(', ');
       // The relationship stays clear of the top right corner: its badge and ribbon, and the mark of someone kept off prints.
       const corner = p.hiddenFromPrint ? 34 + (view.showRibbons && p.death ? d.ribbonBand.to : 0) : 18;
       const kin = parts.kin && relation ? this.measure.fit(relation, fonts.kin, d.width - corner - d.textX, d.kin.size * (d.kin.letterSpacing ?? 0)) : '';
+      const given = this.measure.fit(unknown ? lang.unknown(p.sex) : p.name.given.trim(), fonts.given, d.textW);
+      const formerX = d.textX + this.measure.width(given, fonts.given) + d.formerGap;
+      const formerLeft = d.textW - (formerX - d.textX);
+      const former = fitFormer(formerGivenOf(p), formerLeft, (t, max) => this.measure.fit(t, fonts.former, max));
       out.set(p.id, {
-        given: this.measure.fit(unknown ? lang.unknown(p.sex) : p.name.given.trim(), fonts.given, d.textW),
+        given,
+        former,
+        formerX,
         surname: this.measure.fit(names.surname, fonts.surname, d.textW, d.surname.size * (d.surname.letterSpacing ?? 0)),
         birth: parts.birthName ? this.measure.fit(names.birth, fonts.birth, d.textW) : '',
         dates: parts.dates ? this.measure.fit(dates, fonts.dates, d.textW) : '',

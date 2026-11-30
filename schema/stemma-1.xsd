@@ -469,6 +469,8 @@
     <xs:attribute name="given" type="xs:string"/>
     <!-- Nobody knows the given name (1.7). -->
     <xs:attribute name="givenUnknown" type="xs:boolean"/>
+    <!-- 1.9: a transgender person's original given name, shown smaller after the current one. -->
+    <xs:attribute name="formerGiven" type="xs:string"/>
     <xs:attribute name="surname" type="xs:string"/>
     <!--
       1.9: for a woman married more than once whose surname is not written in, the marriage (the family's id)

@@ -40,7 +40,7 @@ export function personValue(p: Person, field: PersonField): string {
     case 'sex':
       return p.sex === 'unknown' ? '' : p.sex;
     case 'given':
-      return p.name.given.trim() + (p.name.givenUnknown ? '|?' : '');
+      return p.name.given.trim() + (p.name.givenUnknown ? '|?' : '') + (p.name.formerGiven?.trim() ? `|was ${p.name.formerGiven.trim()}` : '');
     case 'surname':
       // A surname taken from the husband is not recorded (see PersonName.derived).
       return p.name.derived ? '' : p.name.surname.trim();
@@ -70,6 +70,8 @@ export function withPersonField(target: Person, from: Person, field: PersonField
       next.name.given = from.name.given;
       if (from.name.givenUnknown) next.name.givenUnknown = true;
       else delete next.name.givenUnknown;
+      if (from.name.formerGiven) next.name.formerGiven = from.name.formerGiven;
+      else delete next.name.formerGiven;
       break;
     case 'surname':
       next.name.surname = from.name.derived ? '' : from.name.surname;

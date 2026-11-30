@@ -131,6 +131,21 @@ describe('the printed page', () => {
     );
   });
 
+  it("prints a transgender person's original name after the current one, smaller, and only for them", () => {
+    const doc = sampleDocument();
+    const jack = (sex: 'transgender' | 'male') => doc.people.map((p) => (p.id === 'I21' ? { ...p, sex, name: { ...p.name, formerGiven: 'Jacqueline' } } : p));
+    const svg = render({ ...doc, people: jack('transgender') }).svg;
+    const former = /<text x="([\d.]+)" y="([\d.]+)" font-family="[^"]*" font-size="([\d.]+)"[^>]*>Jacqueline<\/text>/.exec(svg);
+    expect(former).not.toBeNull();
+    const given = /<text x="([\d.]+)" y="([\d.]+)" font-family="[^"]*" font-size="([\d.]+)"[^>]*>Jack<\/text>/.exec(svg)!;
+    // On the given names' line, after them, and smaller.
+    expect(former![2]).toBe(given[2]);
+    expect(Number(former![1])).toBeGreaterThan(Number(given[1]));
+    expect(Number(former![3])).toBeLessThan(Number(given[3]));
+    // Kept, but not shown, for anyone not marked transgender.
+    expect(render({ ...doc, people: jack('male') }).svg).not.toContain('Jacqueline');
+  });
+
   it('frames the couple the page is drawn around as one, a little away from their cards, with no colour on the cards themselves', () => {
     const p = render(sampleDocument(), { paper: 'A3', orientation: 'landscape' });
     const frames = [...p.svg.matchAll(/<rect class="focus-frame" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) =>

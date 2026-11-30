@@ -130,6 +130,7 @@ function writePerson(w: XmlWriter, p: Person): void {
   const nameAttrs: Attrs = [
     ['given', p.name.given],
     ['givenUnknown', p.name.givenUnknown ? 'true' : undefined],
+    ['formerGiven', p.name.formerGiven],
     ['surname', p.name.derived ? undefined : p.name.surname],
     // A surname taken from a husband is left out; which marriage it comes from is kept, when one was chosen.
     ['surnameFrom', p.name.derived ? p.name.surnameFrom : undefined],

@@ -27,6 +27,9 @@
   <svg:text class="kin" [attr.font-size]="d.kin.size" [attr.x]="o.x + d.textX" [attr.y]="o.y + y.kin">{{ l.kin }}</svg:text>
 }
 <svg:text class="given" [attr.font-size]="d.given.size" [attr.x]="o.x + d.textX" [attr.y]="o.y + y.given">{{ l.given }}</svg:text>
+@if (l.former) {
+  <svg:text class="former" [attr.font-size]="d.former.size" [attr.x]="o.x + l.formerX" [attr.y]="o.y + y.given">{{ l.former }}</svg:text>
+}
 @if (l.surname) {
   <svg:text class="surname" [attr.font-size]="d.surname.size" [attr.x]="o.x + d.textX" [attr.y]="o.y + y.surname">{{ l.surname }}</svg:text>
 }

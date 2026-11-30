@@ -6,7 +6,7 @@
  * chart, a line over the given names can say how the person is related to the one in the middle.
  * The chart draws it with Angular (person-card), prints as SVG text (poster.ts); both take their numbers here.
  */
-import { Sex } from '../model/types';
+import { Person, Sex } from '../model/types';
 
 export const FONT_SERIF = "'Alegreya Variable', Alegreya, Georgia, 'Times New Roman', serif";
 export const FONT_SMALL_CAPS = "'Alegreya SC', 'Alegreya Variable', Georgia, serif";
@@ -54,6 +54,10 @@ export interface CardDesign {
   textX: number;
   textW: number;
   given: CardLine;
+  /** A transgender person's original given name, after the current one on its line, smaller and quieter. */
+  former: CardLine;
+  /** The room between the given name and the original one after it. */
+  formerGap: number;
   surname: CardLine;
   birth: CardLine;
   dates: CardLine;
@@ -100,6 +104,7 @@ export function cardDesign(parts: CardParts, letters = 1): CardDesign {
   const accent = parts.sexAccent ? 5 : 0;
   const k = letters;
   const given: CardLine = { family: FONT_SERIF, size: r2(17.5 * k), weight: 600, y: 0 };
+  const former: CardLine = { family: FONT_SERIF, size: r2(13 * k), weight: 400, style: 'italic', y: 0 };
   const surname: CardLine = { family: FONT_SMALL_CAPS, size: r2(14 * k), weight: 500, letterSpacing: 0.03, y: 0 };
   const birth: CardLine = { family: FONT_SERIF, size: r2(12 * k), weight: 400, style: 'italic', y: 0 };
   const dates: CardLine = { family: FONT_SANS, size: r2(12 * k), weight: 400, y: 0 };
@@ -125,6 +130,7 @@ export function cardDesign(parts: CardParts, letters = 1): CardDesign {
   // The lines as a block in the middle of the card.
   const lift = (height - (last + 9)) / 2;
   for (const l of [kin, given, surname, birth, dates]) l.y = r2(l.y + lift);
+  former.y = given.y;
   const shieldX = accent + 11;
   const shieldW = 26;
   const textX = parts.emblem ? shieldX + shieldW + 10 : accent + 13;
@@ -149,6 +155,8 @@ export function cardDesign(parts: CardParts, letters = 1): CardDesign {
     textX,
     textW: width - textX - 10,
     given,
+    former,
+    formerGap: r2(5 * k),
     surname,
     birth,
     dates,
@@ -181,6 +189,21 @@ export function cardLines(
     birth: d.birth.y,
     dates: parts.birthName && !has.birth ? d.dates.y - d.birthStep + shift : d.dates.y,
   };
+}
+
+/** The original given name a transgender person's card shows after the current one; empty for anyone else. */
+export function formerGivenOf(person: Pick<Person, 'sex' | 'name'>): string {
+  return person.sex === 'transgender' ? (person.name.formerGiven?.trim() ?? '') : '';
+}
+
+/**
+ * The original name fitted into what is left of the given names' line, `left` wide; empty when not even a
+ * letter of it fits.
+ */
+export function fitFormer(former: string, left: number, fit: (text: string, max: number) => string): string {
+  if (!former || left <= 0) return '';
+  const fitted = fit(former, left);
+  return fitted === '…' ? '' : fitted;
 }
 
 /** The accent for someone's sex; nothing when it is not recorded. */

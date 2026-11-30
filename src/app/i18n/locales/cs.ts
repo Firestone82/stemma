@@ -425,6 +425,8 @@ export const cs: Catalogue = {
   'name.fromHusbandNamed': 'Odvozeno z příjmení manžela ({name}); vlastní příjmení stačí vepsat, jiné vybrat ze seznamu.',
   'name.surnameList': 'Příjmení po manželech',
   'name.birthSurname': 'Rodné příjmení',
+  'name.formerGiven': 'Původní jméno',
+  'name.formerGivenPlaceholder': 'Zobrazí se menší za současným jménem',
   'name.birthSurnamePlaceholder': 'Pokud se změnilo',
   'name.birthSurnameFromFather': '{name} (po otci)',
   'name.sex': 'Pohlaví',

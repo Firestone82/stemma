@@ -10,9 +10,9 @@ import { SuggestField, Suggestion } from '../../../../shared/suggest-field/sugge
 import { PersonActions } from '../../../../state/person-actions';
 import { UiState } from '../../../../state/ui-state';
 
-type NameField = 'given' | 'surname' | 'birthSurname';
+type NameField = 'given' | 'surname' | 'birthSurname' | 'formerGiven';
 
-/** Given names, surnames and sex. */
+/** Given names, surnames and sex, and a transgender person's original name. */
 @Component({
   selector: 'stemma-person-name-form',
   imports: [Segmented, SuggestField],
@@ -97,7 +97,7 @@ export class PersonNameForm {
   }
 
   protected writeName(field: NameField, value: string): void {
-    const optional = field === 'birthSurname';
+    const optional = field === 'birthSurname' || field === 'formerGiven';
     this.people.update(this.person().id, { name: { [field]: optional && !value.trim() ? undefined : value } as Partial<PersonName> }, field);
   }
 

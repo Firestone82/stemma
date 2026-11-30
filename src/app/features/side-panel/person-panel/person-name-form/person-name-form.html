@@ -64,3 +64,17 @@
   <span class="field-label" id="person-sex-label">{{ t('name.sex') }}</span>
   <stemma-segmented class="fit" labelledBy="person-sex-label" [options]="sexes()" [value]="p.sex" (valueChange)="setSex($event)" />
 </div>
+@if (p.sex === 'transgender') {
+  <div class="field">
+    <label for="person-formerGiven">{{ t('name.formerGiven') }}</label>
+    <input
+      id="person-formerGiven"
+      class="input"
+      autocomplete="off"
+      [value]="p.name.formerGiven ?? ''"
+      [placeholder]="t('name.formerGivenPlaceholder')"
+      (input)="setName('formerGiven', $event)"
+      (change)="trimName('formerGiven', $event)"
+    />
+  </div>
+}

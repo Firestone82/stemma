@@ -234,7 +234,7 @@ const KNOWN = {
   people: { attrs: [], elements: ['person'] },
   families: { attrs: [], elements: ['family'] },
   person: { attrs: ['id', 'sex', 'print'], elements: ['name', 'birth', 'death', 'occupation', 'photo', 'notes'] },
-  name: { attrs: ['given', 'givenUnknown', 'surname', 'surnameFrom', 'birthSurname', 'nickname'], elements: [] },
+  name: { attrs: ['given', 'givenUnknown', 'formerGiven', 'surname', 'surnameFrom', 'birthSurname', 'nickname'], elements: [] },
   event: { attrs: ['date', 'dateQualifier', 'dateText', 'dateUnknown', 'place'], elements: [] },
   end: { attrs: ['date', 'dateQualifier', 'dateText', 'dateUnknown', 'place', 'reason'], elements: [] },
   family: { attrs: ['id', 'type', 'checked'], elements: ['partner', 'engagement', 'start', 'end', 'child', 'notes'] },
@@ -593,6 +593,8 @@ class Reader {
       surname: nameEl?.getAttribute('surname')?.trim() ?? '',
     };
     if (nameEl?.getAttribute('givenUnknown')?.trim() === 'true') name.givenUnknown = true;
+    const formerGiven = nameEl?.getAttribute('formerGiven')?.trim();
+    if (formerGiven) name.formerGiven = formerGiven;
     // The marriage a woman's surname is taken from; it is filled in from her husband there (married-surnames.ts).
     const surnameFrom = nameEl?.getAttribute('surnameFrom')?.trim();
     if (surnameFrom) name.surnameFrom = surnameFrom;
