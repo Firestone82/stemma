@@ -129,3 +129,30 @@ function pull(box: SnapBox, others: readonly SnapBox[], opts: SnapOptions, axis:
     gaps: same.flatMap((c) => c.gaps).filter((g, i, all) => all.findIndex((o) => o.x1 === g.x1 && o.y1 === g.y1 && o.x2 === g.x2 && o.y2 === g.y2) === i),
   };
 }
+
+const EPS = 1e-6;
+/** Whether two boxes cover some of the same page (only touching does not count). */
+export const overlap = (a: SnapBox, b: SnapBox) => a.x < b.x + b.w - EPS && b.x < a.x + a.w - EPS && a.y < b.y + b.h - EPS && b.y < a.y + a.h - EPS;
+
+/**
+ * A box moved off the boxes it must not cover, as short a way as it can go: up against the side of one of them,
+ * inside `area`. `axes` says which ways it may go (one standing on the border only along it). Where there is no
+ * room, it stays where it is.
+ */
+export function separate(box: SnapBox, blockers: readonly SnapBox[], area: SnapBox, axes: { x: boolean; y: boolean }): { x: number; y: number } {
+  if (!blockers.some((b) => overlap(box, b))) return { x: box.x, y: box.y };
+  const xs = [box.x, ...(axes.x ? blockers.flatMap((b) => [b.x - box.w, b.x + b.w]).concat([area.x, area.x + area.w - box.w]) : [])];
+  const ys = [box.y, ...(axes.y ? blockers.flatMap((b) => [b.y - box.h, b.y + b.h]).concat([area.y, area.y + area.h - box.h]) : [])];
+  let best: { x: number; y: number; d: number } | undefined;
+  for (const x of xs) {
+    if (x < area.x - EPS || x + box.w > area.x + area.w + EPS) continue;
+    for (const y of ys) {
+      if (y < area.y - EPS || y + box.h > area.y + area.h + EPS) continue;
+      const d = Math.hypot(x - box.x, y - box.y);
+      if (best && d >= best.d) continue;
+      const at = { ...box, x, y };
+      if (!blockers.some((b) => overlap(at, b))) best = { x, y, d };
+    }
+  }
+  return best ? { x: best.x, y: best.y } : { x: box.x, y: box.y };
+}

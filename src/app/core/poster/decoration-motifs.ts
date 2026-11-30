@@ -429,6 +429,448 @@ const willow: Motif = {
   },
 };
 
+// Variants: the same drawings drawn another way, in the same fine-leaf style, to be combined on one page.
+
+type Curve = [P, P, P, P];
+const c4 = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number): Curve => [
+  { x: a, y: b },
+  { x: c, y: d },
+  { x: e, y: f },
+  { x: g, y: h },
+];
+/** Stems, their leaves and what grows at their ends (berries, flowers), drawn as the motifs above draw them. */
+function plant(
+  stems: { curve: Curve; ts: number[]; len: (t: number) => number; spread: number; pairs?: boolean }[],
+  extra = '',
+  width = 2.6,
+  ends = '',
+): string {
+  return (
+    el('path', { d: stems.map((s) => cubicPath(...s.curve)).join('') + extra, 'stroke-width': width }) +
+    el('path', { d: stems.map((s) => leavesAlong(s.curve, s.ts, s.len, s.spread, !!s.pairs)).join(''), 'stroke-width': 1.55 }) +
+    (ends ? `<g opacity="0.85">${ends}</g>` : '')
+  );
+}
+const cluster = (x: number, y: number, up = true) => berry(x, y, -5, up ? -8 : 8, 3.2) + berry(x, y, 4, up ? -9 : 9, 3) + berry(x, y, 8, up ? -2 : 3, 2.7);
+const blossom = (x: number, y: number, r: number) => el('path', { d: flower(x, y, r), 'stroke-width': 1.5 });
+/** A closed bud: two leaves wrapped about each other at the top of a stalk. */
+const closedBud = (x: number, y: number, len: number) => leaf(x, y, -100, len) + leaf(x, y, -80, len * 0.92);
+
+const boughBerries: Motif = {
+  w: 130,
+  h: 170,
+  root: 'left',
+  opacity: 0.6,
+  draw: () => {
+    const main = c4(0, 168, 30, 122, 70, 70, 118, 22);
+    const side = c4(40, 112, 62, 100, 92, 98, 124, 80);
+    return plant(
+      [
+        { curve: main, ts: [0.18, 0.32, 0.46, 0.6, 0.74, 0.88], len: (t) => 24 - t * 10, spread: 50 },
+        { curve: side, ts: [0.3, 0.55, 0.8], len: () => 16, spread: 48 },
+      ],
+      '',
+      3,
+      cluster(118, 22) + cluster(124, 80),
+    );
+  },
+};
+
+const boughFlowers: Motif = {
+  w: 124,
+  h: 200,
+  root: 'left',
+  opacity: 0.6,
+  draw: () => {
+    const main = c4(0, 198, 22, 142, 40, 84, 70, 30);
+    const side = c4(20, 140, 46, 130, 78, 124, 106, 104);
+    return (
+      plant(
+        [
+          { curve: main, ts: [0.16, 0.3, 0.44, 0.58, 0.72, 0.84], len: (t) => 24 - t * 9, spread: 46 },
+          { curve: side, ts: [0.3, 0.55, 0.78], len: () => 16, spread: 50 },
+        ],
+        '',
+        3,
+      ) +
+      blossom(72, 22, 13) +
+      blossom(110, 98, 11)
+    );
+  },
+};
+
+const trailBerries: Motif = {
+  w: 262,
+  h: 56,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () => {
+    const stem = c4(0, 56, 40, 38, 150, 34, 256, 16);
+    return plant(
+      [{ curve: stem, ts: [0.24, 0.34, 0.44, 0.54, 0.64, 0.74, 0.84, 0.94], len: () => 15, spread: 46, pairs: true }],
+      '',
+      2.2,
+      cluster(256, 16) + cluster(130, 46) + cluster(200, 34),
+    );
+  },
+};
+
+const trailFlowers: Motif = {
+  w: 240,
+  h: 76,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () => {
+    const stem = c4(0, 76, 40, 58, 150, 56, 228, 26);
+    const side = c4(100, 55.5, 112, 46, 128, 38, 152, 32);
+    return (
+      plant(
+        [
+          { curve: stem, ts: [0.25, 0.4, 0.55, 0.7, 0.84], len: () => 16, spread: 50 },
+          { curve: side, ts: [0.5], len: () => 13, spread: 50 },
+        ],
+        '',
+        2.2,
+      ) +
+      blossom(230, 18, 11) +
+      blossom(156, 26, 9)
+    );
+  },
+};
+
+const sprigTall: Motif = {
+  w: 110,
+  h: 172,
+  root: 'bottom',
+  opacity: 0.62,
+  draw: () => {
+    const stem = c4(30, 172, 32, 120, 54, 70, 92, 26);
+    return plant(
+      [{ curve: stem, ts: [0.16, 0.3, 0.44, 0.58, 0.72, 0.86], len: (t) => 22 - t * 8, spread: 52 }],
+      'M24,172Q22,164 16,158M36,172Q39,165 45,161',
+      2.8,
+      cluster(92, 26),
+    );
+  },
+};
+
+const sprigTwin: Motif = {
+  w: 124,
+  h: 142,
+  root: 'bottom',
+  opacity: 0.62,
+  draw: () => {
+    const a = c4(62, 142, 58, 104, 42, 72, 20, 42);
+    const b = c4(62, 142, 68, 110, 86, 86, 106, 66);
+    return plant(
+      [
+        { curve: a, ts: [0.25, 0.45, 0.65, 0.85], len: (t) => 19 - t * 6, spread: 50 },
+        { curve: b, ts: [0.3, 0.55, 0.8], len: (t) => 17 - t * 5, spread: 50 },
+      ],
+      'M54,142Q52,134 46,129M70,142Q73,135 79,131',
+      2.7,
+      cluster(20, 42) + cluster(106, 66),
+    );
+  },
+};
+
+const fernUpright: Motif = {
+  w: 72,
+  h: 200,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () => {
+    const rachis = c4(36, 200, 38, 140, 37, 70, 35, 8);
+    return plant(
+      [{ curve: rachis, ts: [0.18, 0.26, 0.34, 0.42, 0.5, 0.58, 0.66, 0.74, 0.82, 0.9], len: (t) => 30 * (1.08 - t), spread: 64, pairs: true }],
+      'M28,200Q27,192 22,186M44,200Q46,192 51,187',
+      2.6,
+    );
+  },
+};
+
+const fernPair: Motif = {
+  w: 124,
+  h: 172,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () => {
+    const a = c4(54, 172, 46, 112, 30, 62, 8, 22);
+    const b = c4(64, 172, 72, 124, 92, 84, 116, 54);
+    const ts = [0.22, 0.32, 0.42, 0.52, 0.62, 0.72, 0.82, 0.9];
+    return plant(
+      [
+        { curve: a, ts, len: (t) => 24 * (1.08 - t), spread: 62, pairs: true },
+        { curve: b, ts: ts.slice(1), len: (t) => 20 * (1.08 - t), spread: 62, pairs: true },
+      ],
+      'M48,172Q46,165 41,160M70,172Q72,165 78,161',
+      2.5,
+    );
+  },
+};
+
+/** A meadow drawn another way: `grass` tall stalks with seed heads; otherwise fewer, bigger flowers between closed buds. */
+function meadowOf(style: 'grass' | 'buds'): Motif {
+  return {
+    w: 200,
+    h: 92,
+    root: 'bottom',
+    opacity: 0.6,
+    stretches: true,
+    draw: (width = 200) => {
+      let stalks = '';
+      let heads = '';
+      if (style === 'grass') {
+        const count = Math.max(2, Math.round(width / 34));
+        const step = width / count;
+        for (let i = 0; i < count; i++) {
+          const x = step * (i + 0.5) + (wobble(i + 21) - 0.5) * step * 0.4;
+          const top = 10 + wobble(i + 23) * 34;
+          const lean = (wobble(i + 25) - 0.5) * 16;
+          const tip = { x: x + lean, y: top };
+          stalks += `M${n(x)},92Q${n(x)},${n(top + 30)} ${n(tip.x)},${n(tip.y)}`;
+          // An ear of grass: small leaves up the last part of the stalk.
+          for (let k = 0; k < 3; k++) heads += leaf(tip.x - lean * 0.12 * k, tip.y + 5 + k * 6, k % 2 ? -60 : -120, 8);
+        }
+      } else {
+        const count = Math.max(1, Math.round(width / 90));
+        const step = width / count;
+        for (let i = 0; i < count; i++) {
+          const x = step * (i + 0.5);
+          const top = 14 + wobble(i + 31) * 14;
+          stalks += `M${n(x)},92C${n(x)},70 ${n(x - 4)},40 ${n(x)},${n(top)}`;
+          heads += flower(x, top, 14) + leaf(x, top + 46, -150, 16) + leaf(x, top + 36, -30, 14);
+          for (const side of [-1, 1]) {
+            const bx = x + side * step * 0.3;
+            const bt = 40 + wobble(i * 2 + side + 37) * 18;
+            stalks += `M${n(bx)},92Q${n(bx - side * 2)},${n(bt + 24)} ${n(bx)},${n(bt)}`;
+            heads += closedBud(bx, bt + 2, 13);
+          }
+        }
+        const tufts = Math.max(2, Math.round(width / 30));
+        for (let i = 0; i < tufts; i++) {
+          const x = (width / tufts) * (i + 0.5);
+          const side = i % 2 ? 1 : -1;
+          stalks += `M${n(x)},92Q${n(x + side * 3)},82 ${n(x + side * 7)},${n(74 + wobble(i + 41) * 6)}`;
+        }
+      }
+      return el('path', { d: stalks, 'stroke-width': 2 }) + el('path', { d: heads, 'stroke-width': 1.5 });
+    },
+  };
+}
+
+/** A vine drawn another way: with small flowers along its wave, or low and straight with paired leaves. */
+function vineOf(style: 'flowers' | 'straight'): Motif {
+  const h = style === 'flowers' ? 64 : 40;
+  return {
+    w: 240,
+    h,
+    root: 'bottom',
+    opacity: 0.6,
+    stretches: true,
+    draw: (width = 240) => {
+      if (style === 'straight') {
+        const curve = c4(0, 40, 20, 24, width * 0.5, 26, width, 22);
+        const count = Math.max(4, Math.round(width / 26));
+        const ts = Array.from({ length: count }, (_, i) => 0.08 + (i + 0.5) * (0.92 / count));
+        return plant([{ curve, ts, len: () => 14, spread: 50, pairs: true }], '', 2.2, berry(width - 2, 24, 2, -9, 2.8) + berry(width - 2, 24, -6, -7, 2.6));
+      }
+      const waves = Math.max(1, Math.round(width / 120));
+      const each = width / waves;
+      let stem = '';
+      let leaves = '';
+      let flowers = '';
+      for (let i = 0; i < waves; i++) {
+        const x0 = i * each;
+        const up = i % 2 === 0;
+        const curve = c4(x0, i === 0 ? 64 : 52, x0 + each * 0.3, up ? 22 : 66, x0 + each * 0.7, up ? 22 : 66, x0 + each, 52);
+        stem += i === 0 ? cubicPath(...curve) : cubicPath(...curve).replace(/^M[^C]+/, '');
+        leaves += leavesAlong(curve, [0.22, 0.48, 0.74], () => 14, 54, false);
+        if (up) flowers += flower(x0 + each / 2, 12, 9);
+      }
+      return el('path', { d: stem, 'stroke-width': 2.3 }) + el('path', { d: leaves + flowers, 'stroke-width': 1.5 });
+    },
+  };
+}
+
+const budPair: Motif = {
+  w: 74,
+  h: 132,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () =>
+    el('path', { d: 'M34,132C34,100 26,66 22,26M38,132C40,110 48,86 54,58M28,132Q24,123 18,118M44,132Q47,124 53,121', 'stroke-width': 2.2 }) +
+    el('path', { d: flower(22, 22, 12) + flower(54, 52, 10) + leaf(32, 100, -150, 16) + leaf(44, 96, -30, 14), 'stroke-width': 1.5 }),
+};
+
+const budClosed: Motif = {
+  w: 46,
+  h: 124,
+  root: 'bottom',
+  opacity: 0.6,
+  draw: () =>
+    el('path', { d: 'M23,124C23,96 20,62 23,34M16,124Q13,115 8,110M30,124Q33,116 38,113', 'stroke-width': 2.2 }) +
+    el('path', { d: closedBud(23, 36, 22) + leaf(22, 92, -150, 17) + leaf(22, 72, -30, 15), 'stroke-width': 1.5 }),
+};
+
+/** A garland drawn another way: with a flower where each swag hangs lowest, or in shallow swags of paired leaves. */
+function garlandOf(style: 'flowers' | 'shallow'): Motif {
+  const dip = style === 'flowers' ? 62 : 40;
+  const h = style === 'flowers' ? 94 : 62;
+  return {
+    w: 240,
+    h,
+    root: 'top',
+    opacity: 0.6,
+    stretches: true,
+    draw: (width = 240) => {
+      const count = Math.max(1, Math.round(width / (style === 'flowers' ? 220 : 160)));
+      const each = width / count;
+      const parts = Array.from({ length: count }, (_, i) => swag(i * each + 6, (i + 1) * each - 6, dip));
+      if (style === 'flowers') {
+        const flowers = Array.from({ length: count }, (_, i) => flower(i * each + each / 2, dip + 14, 12)).join('');
+        return (
+          el('path', { d: parts.map((p) => p.stem).join(''), 'stroke-width': 2.6 }) +
+          el('path', { d: parts.map((p) => p.leaves).join('') + flowers, 'stroke-width': 1.5 })
+        );
+      }
+      const ends = Array.from({ length: count }, (_, i) => berry(i * each + each / 2, dip, 0, 10, 3)).join('');
+      return (
+        el('path', { d: parts.map((p) => p.stem).join(''), 'stroke-width': 2.3 }) +
+        el('path', { d: parts.map((p) => p.leaves).join(''), 'stroke-width': 1.4 }) +
+        `<g opacity="0.85">${ends}</g>`
+      );
+    },
+  };
+}
+
+const willowShort: Motif = {
+  w: 112,
+  h: 132,
+  root: 'top',
+  opacity: 0.58,
+  draw: () => {
+    const ts = [0.25, 0.42, 0.59, 0.76, 0.93];
+    return plant(
+      [
+        { curve: c4(30, 0, 50, 26, 54, 70, 44, 126), ts, len: () => 13, spread: 28, pairs: true },
+        { curve: c4(30, 0, 70, 14, 96, 50, 100, 98), ts, len: () => 13, spread: 28, pairs: true },
+      ],
+      '',
+      2.2,
+    );
+  },
+};
+
+const willowMiddle: Motif = {
+  w: 164,
+  h: 150,
+  root: 'top',
+  opacity: 0.58,
+  draw: () => {
+    const ts = [0.28, 0.44, 0.6, 0.76, 0.92];
+    return plant(
+      [
+        { curve: c4(82, 0, 60, 20, 30, 50, 22, 110), ts, len: () => 13, spread: 28, pairs: true },
+        { curve: c4(82, 0, 78, 40, 82, 90, 80, 146), ts, len: () => 13, spread: 28, pairs: true },
+        { curve: c4(82, 0, 104, 20, 134, 50, 142, 110), ts, len: () => 13, spread: 28, pairs: true },
+      ],
+      '',
+      2.2,
+    );
+  },
+};
+
+const laurelBranch: Motif = {
+  w: 100,
+  h: 124,
+  root: 'bottom',
+  opacity: 0.58,
+  draw: () => {
+    const branch = c4(20, 124, 24, 80, 50, 40, 92, 16);
+    return plant(
+      [{ curve: branch, ts: [0.16, 0.3, 0.44, 0.58, 0.72, 0.86], len: () => 17, spread: 38, pairs: true }],
+      'M14,124Q12,117 7,112M26,124Q29,118 34,115',
+      2.4,
+      cluster(92, 16),
+    );
+  },
+};
+
+const laurelWide: Motif = {
+  w: 176,
+  h: 96,
+  root: 'bottom',
+  opacity: 0.58,
+  draw: () => {
+    const branch = (sign: 1 | -1): Curve => c4(88 - sign * 6, 92, 88 - sign * 50, 92, 88 - sign * 80, 64, 88 - sign * 84, 18);
+    const ts = [0.2, 0.34, 0.48, 0.62, 0.76, 0.9];
+    return (
+      plant(
+        [
+          { curve: branch(1), ts, len: () => 16, spread: 38, pairs: true },
+          { curve: branch(-1), ts, len: () => 16, spread: 38, pairs: true },
+        ],
+        '',
+        2.3,
+      ) + blossom(88, 80, 12)
+    );
+  },
+};
+
+const tendrilLong: Motif = {
+  w: 154,
+  h: 84,
+  root: 'left',
+  opacity: 0.58,
+  draw: () => {
+    const stem = c4(0, 30, 44, 24, 92, 34, 122, 52);
+    return plant(
+      [{ curve: stem, ts: [0.2, 0.36, 0.52, 0.68, 0.84], len: (t) => 18 - t * 5, spread: 50 }],
+      'M122,52C140,64 150,80 138,82C126,84 124,70 132,68C137,67 139,71 137,74',
+      2.3,
+    );
+  },
+};
+
+const tendrilBerries: Motif = {
+  w: 112,
+  h: 84,
+  root: 'left',
+  opacity: 0.58,
+  draw: () => {
+    const stem = c4(0, 64, 36, 66, 66, 48, 80, 26);
+    return plant(
+      [{ curve: stem, ts: [0.25, 0.48, 0.7], len: (t) => 18 - t * 5, spread: 50 }],
+      'M80,26C86,10 104,12 104,26C104,36 92,38 90,30',
+      2.3,
+      cluster(44, 60),
+    );
+  },
+};
+
+const sprayUp: Motif = {
+  w: 80,
+  h: 96,
+  root: 'left',
+  opacity: 0.55,
+  draw: () => {
+    const stem = c4(0, 92, 30, 86, 52, 56, 60, 8);
+    return plant([{ curve: stem, ts: [0.3, 0.46, 0.62, 0.78, 0.92], len: (t) => 19 - t * 8, spread: 48 }], '', 2.5, cluster(18, 88));
+  },
+};
+
+const sprayDown: Motif = {
+  w: 112,
+  h: 76,
+  root: 'left',
+  opacity: 0.55,
+  draw: () => {
+    const stem = c4(0, 8, 36, 10, 74, 26, 104, 62);
+    return plant([{ curve: stem, ts: [0.28, 0.46, 0.62, 0.78, 0.92], len: (t) => 19 - t * 8, spread: 48 }], '', 2.5, cluster(104, 62, false));
+  },
+};
+
 export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = {
   bough,
   trail,
@@ -443,6 +885,28 @@ export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = {
   tendril,
   spray,
 };
+
+/** Each drawing's variants, the drawing itself first: all of a kind grow from the same side and are drawn alike. */
+export const VARIANTS: Readonly<Record<DecorationKind, readonly Motif[]>> = {
+  bough: [bough, boughBerries, boughFlowers],
+  trail: [trail, trailBerries, trailFlowers],
+  sprig: [sprig, sprigTall, sprigTwin],
+  fern: [fern, fernUpright, fernPair],
+  meadow: [meadow, meadowOf('grass'), meadowOf('buds')],
+  vine: [vine, vineOf('flowers'), vineOf('straight')],
+  bud: [bud, budPair, budClosed],
+  garland: [garland, garlandOf('flowers'), garlandOf('shallow')],
+  willow: [willow, willowShort, willowMiddle],
+  laurel: [laurel, laurelBranch, laurelWide],
+  tendril: [tendril, tendrilLong, tendrilBerries],
+  spray: [spray, sprayUp, sprayDown],
+};
+
+/** The drawing an ornament is drawn with: its kind's, in the variant asked for (the first when there is no such one). */
+export function motifOf(d: { kind: DecorationKind; variant?: number }): Motif {
+  const all = VARIANTS[d.kind];
+  return all[d.variant ?? 0] ?? all[0];
+}
 
 /** The side of the page a motif grows from, as it is placed (a mirrored bough grows from the right). */
 export function rootSide(kind: DecorationKind, flip = false): 'left' | 'right' | 'bottom' | 'top' | null {

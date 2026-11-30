@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DECORATION_KINDS, DecorationKind, DecorationPlace } from '../../../core/model/types';
-import { MOTIFS } from '../../../core/poster/decoration-motifs';
+import { MOTIFS, VARIANTS, motifOf } from '../../../core/poster/decoration-motifs';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
 import { ContextMenu } from '../context-menu/context-menu';
 import { DECORATION_LABELS, DecorationBox, toPlace } from '../decoration-boxes/decoration-boxes';
+import { overlap, separate } from '../decoration-boxes/decoration-snap';
 import { PrintModel } from '../print-model';
 
 /** How big a new ornament is, as a share of the page's shorter side. */
@@ -35,6 +36,31 @@ const NEW_ROOT_SNAP = 0.08;
   selector: 'stemma-decoration-menu',
   imports: [ContextMenu],
   templateUrl: './decoration-menu.html',
+  styles: `
+    .menu-row {
+      display: flex;
+      gap: 2px;
+    }
+    .menu-row > .menu-item:first-child,
+    .menu-row > .variant-label {
+      flex: 1;
+    }
+    .menu-row > .variant-label {
+      align-self: center;
+    }
+    .menu-row > .variant {
+      flex: none;
+      justify-content: center;
+      width: 34px;
+      padding: 0;
+      color: var(--ink-2);
+      font-size: var(--text-sm);
+    }
+    .menu-row > .variant.current {
+      color: var(--focus);
+      font-weight: 600;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DecorationMenu {
@@ -50,6 +76,10 @@ export class DecorationMenu {
     { label: 'print.decoration.fromTop', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'top') },
   ];
   protected readonly labels = DECORATION_LABELS;
+  /** Each kind's variants, by number: the drawing itself is the first. */
+  protected variantsOf(kind: DecorationKind): number[] {
+    return VARIANTS[kind].map((_, i) => i);
+  }
 
   isOpen(): boolean {
     return !!this.open();
@@ -94,6 +124,27 @@ export class DecorationMenu {
     this.keep(this.items().map((d, i) => toPlace(i === index ? { ...d, flip: !d.flip } : d)));
   }
 
+  /** The ornament drawn with another of its kind's drawings, as tall as it was, where it was (clear of the others). */
+  protected setVariant(variant: number): void {
+    const index = this.open()?.index;
+    const items = this.items();
+    const poster = this.model.poster();
+    const item = index === undefined ? undefined : items[index];
+    if (!item || !poster) return;
+    const motif = motifOf({ kind: item.kind, variant });
+    const short = Math.min(poster.width, poster.height);
+    const stretch = motif.stretches ? (item.stretch ?? 1) : 1;
+    const w = Math.min(poster.border.w, ((motif.w / motif.h) * item.size * short * stretch) / poster.width);
+    // Kept standing on the same side: a mirrored one by its right-hand edge, one on the foot by its foot.
+    const grown: DecorationBox = { ...item, variant: variant || undefined, w, x: item.flip ? item.x + item.w - w : item.x };
+    const next =
+      this.clear(
+        grown,
+        items.filter((_, i) => i !== index),
+      ) ?? grown;
+    this.keep(items.map((d, i) => toPlace(i === index ? next : d)));
+  }
+
   protected toggleRoot(): void {
     const index = this.open()?.index;
     this.keep(this.items().map((d, i) => toPlace(i === index ? { ...d, rooted: !d.rooted } : d)));
@@ -117,31 +168,32 @@ export class DecorationMenu {
   /** The add menu's choice under the pointer, drawn faintly in the preview where it would go. */
   readonly preview = signal<DecorationBox | null>(null);
 
-  protected hover(kind: DecorationKind | null): void {
-    this.preview.set(kind ? this.placeFor(kind) : null);
+  protected hover(kind: DecorationKind | null, variant = 0): void {
+    this.preview.set(kind ? this.placeFor(kind, variant) : null);
   }
 
   /** An ornament of this kind added with its middle where the menu was asked for; near the border it grows from, on it. */
-  protected add(kind: DecorationKind): void {
-    const place = this.placeFor(kind);
+  protected add(kind: DecorationKind, variant = 0): void {
+    const place = this.placeFor(kind, variant);
     if (!place) return;
     const list = (this.model.settings().showDecorations ? this.items() : []).map(toPlace);
     this.keep([...list, toPlace(place)]);
   }
 
   /** Where an ornament of this kind goes when added from the page's menu. */
-  private placeFor(kind: DecorationKind): DecorationBox | null {
+  private placeFor(kind: DecorationKind, variant = 0): DecorationBox | null {
     const at = this.open()?.at;
     const poster = this.model.poster();
     if (!at || !poster) return null;
     const short = Math.min(poster.width, poster.height);
     const size = NEW_SIZE[kind];
-    const motif = MOTIFS[kind];
+    const motif = motifOf({ kind, variant });
     const h = (size * short) / poster.height;
     const w = ((motif.w / motif.h) * size * short) / poster.width;
     const border = poster.border;
     const near = (gap: number, across: number) => Math.abs(gap) * across < NEW_ROOT_SNAP * short;
     const place: DecorationBox = { kind, x: at.x - w / 2, y: at.y - h / 2, size, w, h };
+    if (variant) place.variant = variant;
     if (motif.root === 'left') {
       // A bough grows from whichever side of the page is nearer.
       const right = at.x > border.x + border.w / 2;
@@ -154,10 +206,27 @@ export class DecorationMenu {
       if (kind === 'sprig' || kind === 'fern' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
       if (near(border.y + border.h - at.y, poster.height)) place.rooted = true;
     }
-    return {
+    const inside: DecorationBox = {
       ...place,
       x: Math.min(border.x + border.w - w, Math.max(border.x, place.x)),
       y: Math.min(border.y + border.h - h, Math.max(border.y, place.y)),
     };
+    // Rooted, it stands on the border right away (as the page will draw it).
+    if (inside.rooted) {
+      if (motif.root === 'left') inside.x = inside.flip ? border.x + border.w - w : border.x;
+      else if (motif.root === 'top') inside.y = border.y;
+      else inside.y = border.y + border.h - h;
+    }
+    // Clear of the ornaments already there: up against the nearest one's side.
+    const list = this.model.settings().showDecorations ? this.items() : [];
+    return this.clear(inside, list) ?? inside;
+  }
+
+  /** An ornament pushed the shortest way off the others (along the border when it stands on it); none without room. */
+  private clear(item: DecorationBox, others: readonly DecorationBox[]): DecorationBox | null {
+    const border = this.model.poster()?.border ?? { x: 0, y: 0, w: 1, h: 1 };
+    const root = item.rooted ? motifOf(item).root : null;
+    const at = { ...item, ...separate(item, others, border, { x: root !== 'left', y: root === 'left' || !root }) };
+    return others.some((o) => overlap(at, o)) ? null : at;
   }
 }

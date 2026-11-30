@@ -758,6 +758,8 @@ export const cs: Catalogue = {
   'print.decoration.fromSide': 'Roste od bočního okraje',
   'print.decoration.fromTop': 'Visí od horního okraje',
   'print.decoration.add': 'Přidat sem ozdobu',
+  'print.decoration.variant': 'Varianta {n}',
+  'print.decoration.variants': 'Varianta',
   'print.decoration.mirror': 'Zrcadlit',
   'print.decoration.root': 'Postavit na okraj',
   'print.decoration.unroot': 'Nechat volně',

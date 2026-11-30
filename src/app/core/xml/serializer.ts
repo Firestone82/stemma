@@ -330,7 +330,7 @@ export function writeDecorations(list: readonly DecorationPlace[]): string {
     .map((d) => {
       const flags = (d.flip ? 'f' : '') + (d.rooted ? 'r' : '');
       const stretch = d.stretch && d.stretch !== 1 ? `,${Number(d.stretch.toFixed(3))}` : '';
-      return `${d.kind}:${v(d.x)},${v(d.y)},${v(d.size)}${flags || stretch ? ',' + flags : ''}${stretch}`;
+      return `${d.kind}${d.variant ? '.' + d.variant : ''}:${v(d.x)},${v(d.y)},${v(d.size)}${flags || stretch ? ',' + flags : ''}${stretch}`;
     })
     .join(' ');
 }

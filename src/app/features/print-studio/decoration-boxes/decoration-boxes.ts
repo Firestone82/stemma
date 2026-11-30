@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { DecorationInk, DecorationKind, DecorationPlace, LegendBox } from '../../../core/model/types';
 import { drawDecorations, placeDecorations, stretchOf } from '../../../core/poster/decorations';
-import { SnapBox, SnapGap, SnapLine, SnapOptions, snapBox } from './decoration-snap';
-import { MOTIFS, rootSide } from '../../../core/poster/decoration-motifs';
+import { SnapBox, SnapGap, SnapLine, SnapOptions, overlap, separate, snapBox } from './decoration-snap';
+import { MOTIFS, motifOf, rootSide } from '../../../core/poster/decoration-motifs';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
 
@@ -98,6 +98,8 @@ export class DecorationBoxes {
     moved: boolean;
     /** What it lines up with: the other ornaments, the title and the names, the cards. */
     targets: SnapBox[];
+    /** The other ornaments, which it never covers. */
+    blockers: SnapBox[];
   } | null = null;
   /** While an ornament is moved: what it is lined up with, and the gaps it keeps, measured. */
   protected readonly snapLines = signal<readonly SnapLine[]>([]);
@@ -164,7 +166,16 @@ export class DecorationBoxes {
     const W = this.pageWidth();
     const H = this.pageHeight();
     if (!g || !W || !H) return;
-    const placed = { kind: item.kind, x: item.x * W, y: item.y * H, w: item.w * W, h: item.h * H, flip: !!item.flip, rooted: !!item.rooted };
+    const placed = {
+      kind: item.kind,
+      variant: item.variant,
+      x: item.x * W,
+      y: item.y * H,
+      w: item.w * W,
+      h: item.h * H,
+      flip: !!item.flip,
+      rooted: !!item.rooted,
+    };
     const holder = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     holder.innerHTML = drawDecorations([placed], this.ink());
     const fresh = holder.firstElementChild;
@@ -175,7 +186,7 @@ export class DecorationBoxes {
 
   /** An ornament at `size` (a share of the shorter side): its width and height as shares of the page. */
   private sized(item: DecorationPlace, size: number): DecorationBox {
-    const motif = MOTIFS[item.kind];
+    const motif = motifOf(item);
     const short = this.short();
     const h = size * short.y;
     const w = (motif.w / motif.h) * size * short.x * stretchOf(item);
@@ -211,7 +222,17 @@ export class DecorationBoxes {
     (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box')?.setPointerCapture(event.pointerId);
     this.selected.set(index);
     (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box')?.focus({ preventScroll: true });
-    this.drag = { id: event.pointerId, index, what, x: event.clientX, y: event.clientY, start: item, moved: false, targets: this.targets(index) };
+    this.drag = {
+      id: event.pointerId,
+      index,
+      what,
+      x: event.clientX,
+      y: event.clientY,
+      start: item,
+      moved: false,
+      targets: this.targets(index),
+      blockers: this.blockers(index),
+    };
   }
 
   protected onMove(event: PointerEvent): void {
@@ -246,6 +267,13 @@ export class DecorationBoxes {
         this.clearSnap();
       }
       item = this.rooted({ ...s, ...at }, event.altKey);
+      // Never over another ornament: pushed up against its side instead (one on the border along the border).
+      const off = this.clear(item, d.blockers);
+      if (!off) item = this.draft()?.item ?? s;
+      else if (off !== item) {
+        item = off;
+        this.clearSnap();
+      }
     } else if (d.what === 'e' || d.what === 'w') {
       // A side dragged: wider or narrower, as tall as ever; the other side stays.
       const b = this.border() ?? { x: 0, y: 0, w: 1, h: 1 };
@@ -263,6 +291,12 @@ export class DecorationBoxes {
           near === undefined ? [] : [{ x1: near, y1: Math.min(s.y, o?.y ?? s.y), x2: near, y2: Math.max(s.y + s.h, o ? o.y + o.h : s.y + s.h) }],
         );
       }
+      // Not over another ornament beside it: the side stops where that one starts.
+      for (const o of d.blockers) {
+        if (!(o.y < s.y + s.h && s.y < o.y + o.h)) continue;
+        if (west && o.x + o.w <= s.x + 1e-6) edge = Math.max(edge, o.x + o.w);
+        if (!west && o.x >= s.x + s.w - 1e-6) edge = Math.min(edge, o.x);
+      }
       const w = Math.min(base * MAX_STRETCH, Math.max(base * MIN_STRETCH, west ? s.x + s.w - edge : edge - s.x));
       item = { ...s, w, x: west ? s.x + s.w - w : s.x, stretch: w / base };
     } else {
@@ -271,13 +305,28 @@ export class DecorationBoxes {
       const top = d.what.startsWith('n');
       const byW = ((left ? -dx : dx) + s.w) / s.w;
       const byH = ((top ? -dy : dy) + s.h) / s.h;
-      const size = Math.min(MAX_SIZE, Math.max(MIN_SIZE, s.size * Math.max(byW, byH)));
-      const next = this.sized(s, size);
-      item = { ...next, x: left ? s.x + s.w - next.w : s.x, y: top ? s.y + s.h - next.h : s.y };
-      // One standing on the border stays on it.
-      if (s.rooted) {
-        const kept = this.rooted(item, false);
-        if (kept.rooted) item = kept;
+      const wanted = Math.min(MAX_SIZE, Math.max(MIN_SIZE, s.size * Math.max(byW, byH)));
+      const at = (size: number) => {
+        const next = this.sized(s, size);
+        let out: DecorationBox = { ...next, x: left ? s.x + s.w - next.w : s.x, y: top ? s.y + s.h - next.h : s.y };
+        // One standing on the border stays on it.
+        if (s.rooted) {
+          const kept = this.rooted(out, false);
+          if (kept.rooted) out = kept;
+        }
+        return out;
+      };
+      item = at(wanted);
+      // Grown only as far as it goes without covering another ornament.
+      if (wanted > s.size && d.blockers.some((o) => overlap(item, o))) {
+        let lo = s.size;
+        let hi = wanted;
+        for (let k = 0; k < 20; k++) {
+          const mid = (lo + hi) / 2;
+          if (d.blockers.some((o) => overlap(at(mid), o))) hi = mid;
+          else lo = mid;
+        }
+        item = at(lo);
       }
     }
     this.draft.set({ index: d.index, item });
@@ -307,6 +356,23 @@ export class DecorationBoxes {
       gap: { x: SNAP_GAP * short.x, y: SNAP_GAP * short.y },
       mm: this.pageMm(),
     };
+  }
+
+  /** The other ornaments, which one being moved or resized never covers. */
+  private blockers(index: number): SnapBox[] {
+    return this.boxes().filter((_, i) => i !== index);
+  }
+
+  /**
+   * An ornament clear of the others: as it is, or pushed the shortest way up against one's side (along the border,
+   * when it stands on it); none when there is no room for it.
+   */
+  private clear(item: DecorationBox, blockers: readonly SnapBox[]): DecorationBox | null {
+    if (!blockers.some((o) => overlap(item, o))) return item;
+    const side = item.rooted ? rootSide(item.kind, item.flip) : null;
+    const axes = { x: side !== 'left' && side !== 'right', y: side !== 'top' && side !== 'bottom' };
+    const at = { ...item, ...separate(item, blockers, this.border() ?? { x: 0, y: 0, w: 1, h: 1 }, axes) };
+    return blockers.some((o) => overlap(at, o)) ? null : at;
   }
 
   /** What an ornament being moved lines up with: the other ornaments, the title and the names, the cards on the page. */
@@ -358,6 +424,8 @@ export class DecorationBoxes {
     const side = rootSide(item.kind, item.flip);
     const along = side === 'bottom' || side === 'top' ? step[1] === 0 : side ? step[0] === 0 : true;
     const next = item.rooted && along ? this.rooted(moved, false) : { ...moved, rooted: false };
+    // Not onto another ornament.
+    if (this.blockers(index).some((o) => overlap(next, o))) return;
     this.showAt(index, next);
     this.draft.set({ index, item: next });
     this.keep(this.items().map((it, i) => (i === index ? next : it)));
@@ -371,6 +439,7 @@ export class DecorationBoxes {
 /** An ornament as it is kept, without the width and height the preview works with. */
 export function toPlace(d: DecorationBox): DecorationPlace {
   const place: DecorationPlace = { kind: d.kind, x: round(d.x), y: round(d.y), size: round(d.size) };
+  if (d.variant) place.variant = d.variant;
   const stretch = stretchOf(d);
   if (stretch !== 1) place.stretch = Math.round(stretch * 1000) / 1000;
   if (d.flip) place.flip = true;

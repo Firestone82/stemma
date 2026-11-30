@@ -969,19 +969,22 @@ export function parseLegendBox(text: string | null): LegendBox | undefined {
 
 /**
  * "bough:0.012,0.4,0.31,r sprig:0.8,0.71,0.2,fr": ornaments placed by hand, each its drawing, its corner and height
- * (see DecorationPlace) and its flags (f: mirrored, r: on the border); "none" for none at all.
+ * (see DecorationPlace), its flags (f: mirrored, r: on the border) and how many times as wide it is drawn; a kind
+ * followed by ".n" ("sprig.2") is that kind's n-th other drawing (DecorationPlace.variant). "none" for none at all.
  */
 export function parseDecorations(text: string | null): DecorationPlace[] | undefined {
   if (text === null) return undefined;
   const out: DecorationPlace[] = [];
   for (const part of text.trim().split(/\s+/)) {
     const cut = part.indexOf(':');
-    const kind = part.slice(0, cut) as DecorationKind;
+    const [kind, variantText] = part.slice(0, cut).split('.') as [DecorationKind, string | undefined];
     if (cut <= 0 || !DECORATION_KINDS.includes(kind)) continue;
     const [xs, ys, sizes, flags = '', stretch] = part.slice(cut + 1).split(',');
     const [x, y, size] = [xs, ys, sizes].map(Number);
     if (![x, y, size].every(Number.isFinite) || size <= 0) continue;
     const place: DecorationPlace = { kind, x: clamp01(x), y: clamp01(y), size: Math.min(1, size) };
+    const variant = Number(variantText);
+    if (variantText && Number.isInteger(variant) && variant > 0) place.variant = variant;
     if (flags.includes('f')) place.flip = true;
     if (flags.includes('r')) place.rooted = true;
     const wide = Number(stretch);

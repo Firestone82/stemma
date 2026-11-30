@@ -1,6 +1,24 @@
 @if (open(); as m) {
   @if (item(); as d) {
     <stemma-context-menu [x]="m.x" [y]="m.y" [heading]="t(labels[d.kind])" [label]="t('print.decoration.label')" (closed)="close()">
+      @if (variantsOf(d.kind).length > 1) {
+        <div class="menu-row">
+          <span class="menu-note variant-label" aria-hidden="true">{{ t('print.decoration.variants') }}</span>
+          @for (v of variantsOf(d.kind); track v) {
+            <button
+              type="button"
+              class="menu-item variant"
+              role="menuitemradio"
+              [class.current]="(d.variant ?? 0) === v"
+              [attr.aria-checked]="(d.variant ?? 0) === v"
+              [attr.aria-label]="t('print.decoration.variant', { n: v + 1 })"
+              (click)="setVariant(v)"
+            >
+              {{ v + 1 }}
+            </button>
+          }
+        </div>
+      }
       <button type="button" class="menu-item" role="menuitem" (click)="mirror()">{{ t('print.decoration.mirror') }}</button>
       @if (canRoot()) {
         <button type="button" class="menu-item" role="menuitem" (click)="toggleRoot()">
@@ -19,18 +37,25 @@
       @for (group of groups; track group.label) {
         <p class="menu-note">{{ t(group.label) }}</p>
         @for (kind of group.kinds; track kind) {
-          <button
-            type="button"
-            class="menu-item"
-            role="menuitem"
-            (click)="add(kind)"
-            (mouseenter)="hover(kind)"
-            (focus)="hover(kind)"
-            (mouseleave)="hover(null)"
-            (blur)="hover(null)"
-          >
-            {{ t(labels[kind]) }}
-          </button>
+          <div class="menu-row">
+            @for (v of variantsOf(kind); track v) {
+              <button
+                type="button"
+                class="menu-item"
+                [class.variant]="v > 0"
+                role="menuitem"
+                [attr.aria-label]="v > 0 ? t(labels[kind]) + ', ' + t('print.decoration.variant', { n: v + 1 }) : null"
+                [title]="t('print.decoration.variant', { n: v + 1 })"
+                (click)="add(kind, v)"
+                (mouseenter)="hover(kind, v)"
+                (focus)="hover(kind, v)"
+                (mouseleave)="hover(null)"
+                (blur)="hover(null)"
+              >
+                {{ v > 0 ? v + 1 : t(labels[kind]) }}
+              </button>
+            }
+          </div>
         }
       }
       @if (placedByHand()) {

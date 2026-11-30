@@ -736,6 +736,8 @@ export const en = {
   'print.decoration.fromSide': 'Growing from a side',
   'print.decoration.fromTop': 'Hanging from the top',
   'print.decoration.add': 'Add a decoration here',
+  'print.decoration.variant': 'Variant {n}',
+  'print.decoration.variants': 'Variant',
   'print.decoration.mirror': 'Mirror',
   'print.decoration.root': 'Stand on the border',
   'print.decoration.unroot': 'Let it stand free',

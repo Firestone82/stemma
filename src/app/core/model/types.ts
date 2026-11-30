@@ -475,6 +475,8 @@ export interface DecorationPlace {
   size: number;
   /** Drawn the other way round, left for right: a bough then grows from the right-hand border. */
   flip?: boolean;
+  /** Which of its kind's drawings it is drawn with (see VARIANTS): the first when not set. */
+  variant?: number;
   /** Drawn so many times as wide as its drawing has it, as tall as ever (only drawings that can be: a meadow, a garland, a vine). */
   stretch?: number;
   /**
