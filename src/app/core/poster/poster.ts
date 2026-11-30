@@ -3,7 +3,19 @@
  * the sheet with cards as big as the paper allows, in the Heritage style. The result is a standalone SVG
  * string; exporting turns it into PNG or PDF.
  */
-import { CardDesign, CardParts, GHOST_DASH, LARGE_TEXT, UNKNOWN_DASH, accentOf, cardDesign, cardLines, ribbonPath } from '../card/card-design';
+import {
+  CardDesign,
+  CardParts,
+  GHOST_DASH,
+  LARGE_TEXT,
+  UNKNOWN_DASH,
+  accentOf,
+  cardDesign,
+  cardLines,
+  fitFormer,
+  formerGivenOf,
+  ribbonPath,
+} from '../card/card-design';
 import { LegendEntry, Tincture, assignColors } from '../colors/tinctures';
 import { chartLanguage, surnameLinesIn } from '../lang/language';
 import { Layouter } from '../layout/engine';
@@ -214,6 +226,9 @@ const NO_BLOCK: PageBlock = { height: 0, draw: () => '' };
 
 interface CardText {
   given: string;
+  former: string;
+  /** Where the original name starts, from the card's left edge. */
+  formerX: number;
   surname: string;
   birth: string;
   dates: string;
@@ -372,7 +387,7 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
     if (settings.freeWidths) {
       // As wide as the longest of the names needs; the dates never widen a card (they are cut down to years).
       const need = Math.max(
-        measure(givenNames, design.given),
+        measure(givenNames, design.given) + (formerGivenOf(p) ? design.formerGap + measure(formerGivenOf(p), design.former) : 0),
         measure(names.surname, design.surname),
         parts.birthName && names.birth ? measure(names.birth, design.birth) : 0,
       );
@@ -389,8 +404,13 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
       const full = settings.dates === 'full' ? language.lifespan(p, true) : years;
       dates = fit(full, design.dates, room) === full ? full : fit(years, design.dates, room);
     }
+    const given = fit(givenNames, design.given, design.textW + wider);
+    const formerX = design.textX + measure(given, design.given) + design.formerGap;
+    const formerLeft = design.textW + wider - (formerX - design.textX);
     texts.set(p.id, {
-      given: fit(givenNames, design.given, design.textW + wider),
+      given,
+      former: fitFormer(formerGivenOf(p), formerLeft, (t, max) => fit(t, design.former, max)),
+      formerX,
       surname: fit(names.surname, design.surname, room),
       birth: parts.birthName ? fit(names.birth, design.birth, room) : '',
       dates,
@@ -1120,6 +1140,9 @@ function drawCard(c: Drawing, at: LayoutCard): string {
   const y = cardLines(d, c.parts, { birth: !!t.birth });
   const line = (s: string, f: FontSpec, baseline: number, fill: string) => (s ? el('text', { x: d.textX, y: baseline, ...fontAttrs(f), fill }, text(s)) : '');
   out += line(t.given, { ...d.given, style: unknown ? 'italic' : undefined }, y.given, unknown ? palette.muted : palette.ink);
+  if (t.former) {
+    out += el('text', { x: t.formerX, y: y.given, ...fontAttrs(d.former), fill: palette.muted }, text(t.former));
+  }
   out += line(t.surname, d.surname, y.surname, palette.ink);
   out += line(t.birth, d.birth, y.birth, palette.muted);
   out += line(t.dates, d.dates, y.dates, palette.muted);

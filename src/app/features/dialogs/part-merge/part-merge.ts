@@ -154,7 +154,10 @@ export class PartMerge {
       case 'sex':
         return this.t(`sex.${p.sex}` as MessageKey);
       case 'given':
-        return p.name.givenUnknown ? this.t('part.value.unknown') : p.name.given.trim() || this.t('part.value.none');
+        return (
+          (p.name.givenUnknown ? this.t('part.value.unknown') : p.name.given.trim() || this.t('part.value.none')) +
+          (p.name.formerGiven?.trim() ? ` (${p.name.formerGiven.trim()})` : '')
+        );
       case 'surname':
         return (p.name.derived ? '' : p.name.surname.trim()) || this.t('part.value.none');
       case 'birthSurname':

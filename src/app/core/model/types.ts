@@ -45,6 +45,8 @@ export interface PersonName {
   givenUnknown?: boolean;
   /** Surname at birth, when different from the current surname ("née"). */
   birthSurname?: string;
+  /** A transgender person's original given name, shown smaller after the current one (format 1.9). */
+  formerGiven?: string;
   /**
    * The surname is not recorded but taken from the husband's (see
    * married-surnames.ts): shown and used like any other, left out of the file.

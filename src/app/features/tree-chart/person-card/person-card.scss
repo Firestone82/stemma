@@ -71,6 +71,14 @@
   font-weight: 600;
 }
 
+/* A transgender person's original given name, after the current one: smaller and quieter. */
+.former {
+  fill: var(--t-muted);
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-style: italic;
+}
+
 .surname {
   fill: var(--t-ink);
   font-family: var(--font-sc);

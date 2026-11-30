@@ -142,7 +142,7 @@ export function lineageSurname(person: Person): string {
 }
 
 export function searchText(person: Person): string {
-  const parts = [person.name.given, person.name.surname, person.name.birthSurname ?? '', person.name.nickname ?? ''];
+  const parts = [person.name.given, person.name.surname, person.name.birthSurname ?? '', person.name.formerGiven ?? '', person.name.nickname ?? ''];
   return stripDiacritics(parts.join(' ').toLocaleLowerCase());
 }
 

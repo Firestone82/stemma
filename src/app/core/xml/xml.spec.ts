@@ -115,6 +115,13 @@ describe('XML format', () => {
       expect(xml).toContain('<person id="I12" sex="transgender">');
       expect(roundTrip(doc)).toEqual(doc);
     });
+
+    it('round-trips the original given name', () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.people = doc.people.map((p) => (p.id === 'I12' ? { ...p, sex: 'transgender', name: { ...p.name, formerGiven: 'Clark' } } : p));
+      expect(serializeTree(doc)).toContain('formerGiven="Clark"');
+      expect(roundTrip(doc)).toEqual(doc);
+    });
   });
 
   describe('format 1.7', () => {

@@ -421,6 +421,8 @@ export const en = {
   'name.fromHusbandNamed': 'Taken from the surname of her husband {name}; type one to record her own, or pick another from the list.',
   'name.surnameList': 'Surnames from her marriages',
   'name.birthSurname': 'Surname at birth',
+  'name.formerGiven': 'Original name',
+  'name.formerGivenPlaceholder': 'Shown smaller after the current name',
   'name.birthSurnamePlaceholder': 'If it changed',
   'name.birthSurnameFromFather': '{name}, from the father',
   'name.sex': 'Sex',
