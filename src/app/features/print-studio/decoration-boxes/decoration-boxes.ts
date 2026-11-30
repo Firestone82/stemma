@@ -27,6 +27,10 @@ export const DECORATION_LABELS: Readonly<Record<DecorationKind, MessageKey>> = {
   laurel: 'print.decoration.laurel',
   tendril: 'print.decoration.tendril',
   spray: 'print.decoration.spray',
+  ivy: 'print.decoration.ivy',
+  rose: 'print.decoration.rose',
+  blossom: 'print.decoration.blossom',
+  frond: 'print.decoration.frond',
 };
 
 /** How near the border (as a share of the page's shorter side) an ornament that can grow out of it is put onto it. */

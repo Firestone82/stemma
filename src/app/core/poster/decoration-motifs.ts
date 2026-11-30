@@ -297,6 +297,11 @@ function flower(x: number, y: number, r: number): string {
   );
 }
 
+/** Flowers drawn finer than leaves: their petals are small, and at a leaf's weight they come out heavy. */
+function blooming(d: string): string {
+  return d ? el('path', { d, 'stroke-width': 0.9 }) : '';
+}
+
 /** The same "random" number for the same seed, so a drawing comes out the same every time. */
 const wobble = (seed: number) => {
   const v = Math.sin(seed * 12.9898) * 43758.5453;
@@ -315,12 +320,14 @@ const meadow: Motif = {
     const step = width / count;
     let stalks = '';
     let heads = '';
+    let blooms = '';
     for (let i = 0; i < count; i++) {
       const x = step * (i + 0.5) + (wobble(i + 1) - 0.5) * step * 0.3;
       const top = 18 + wobble(i + 7) * 30;
       const lean = (wobble(i + 3) - 0.5) * 12;
       stalks += `M${n(x)},92C${n(x)},${n(72)} ${n(x - lean)},${n(top + 24)} ${n(x + lean * 0.4)},${n(top)}`;
-      heads += flower(x + lean * 0.4, top, 10 + wobble(i + 5) * 3) + leaf(x - lean * 0.2, top + 34, i % 2 ? -30 : -150, 14);
+      blooms += flower(x + lean * 0.4, top, 10 + wobble(i + 5) * 3);
+      heads += leaf(x - lean * 0.2, top + 34, i % 2 ? -30 : -150, 14);
     }
     // Tufts of grass between the stalks.
     const tufts = Math.max(2, Math.round(width / 24));
@@ -329,7 +336,7 @@ const meadow: Motif = {
       const side = i % 2 ? 1 : -1;
       stalks += `M${n(x)},92Q${n(x + side * 3)},80 ${n(x + side * 8)},${n(70 + wobble(i + 11) * 8)}`;
     }
-    return el('path', { d: stalks, 'stroke-width': 2.2 }) + el('path', { d: heads, 'stroke-width': 1.5 });
+    return el('path', { d: stalks, 'stroke-width': 2.2 }) + el('path', { d: heads, 'stroke-width': 1.5 }) + blooming(blooms);
   },
 };
 
@@ -391,7 +398,8 @@ const bud: Motif = {
   opacity: 0.6,
   draw: () =>
     el('path', { d: 'M25,130C25,100 20,64 26,26M18,130Q15,120 9,114M32,130Q35,121 41,117', 'stroke-width': 2.2 }) +
-    el('path', { d: flower(26, 22, 13) + leaf(24, 92, -150, 18) + leaf(23, 70, -30, 16), 'stroke-width': 1.5 }),
+    el('path', { d: leaf(24, 92, -150, 18) + leaf(23, 70, -30, 16), 'stroke-width': 1.5 }) +
+    blooming(flower(26, 22, 13)),
 };
 
 /** A weeping branch hanging down from the top of the page, its leaves trailing. */
@@ -452,7 +460,7 @@ function plant(
   );
 }
 const cluster = (x: number, y: number, up = true) => berry(x, y, -5, up ? -8 : 8, 3.2) + berry(x, y, 4, up ? -9 : 9, 3) + berry(x, y, 8, up ? -2 : 3, 2.7);
-const blossom = (x: number, y: number, r: number) => el('path', { d: flower(x, y, r), 'stroke-width': 1.5 });
+const blossom = (x: number, y: number, r: number) => blooming(flower(x, y, r));
 /** A closed bud: two leaves wrapped about each other at the top of a stalk. */
 const closedBud = (x: number, y: number, len: number) => leaf(x, y, -100, len) + leaf(x, y, -80, len * 0.92);
 
@@ -620,6 +628,7 @@ function meadowOf(style: 'grass' | 'buds'): Motif {
     draw: (width = 200) => {
       let stalks = '';
       let heads = '';
+      let blooms = '';
       if (style === 'grass') {
         const count = Math.max(2, Math.round(width / 34));
         const step = width / count;
@@ -639,7 +648,8 @@ function meadowOf(style: 'grass' | 'buds'): Motif {
           const x = step * (i + 0.5);
           const top = 14 + wobble(i + 31) * 14;
           stalks += `M${n(x)},92C${n(x)},70 ${n(x - 4)},40 ${n(x)},${n(top)}`;
-          heads += flower(x, top, 14) + leaf(x, top + 46, -150, 16) + leaf(x, top + 36, -30, 14);
+          blooms += flower(x, top, 14);
+          heads += leaf(x, top + 46, -150, 16) + leaf(x, top + 36, -30, 14);
           for (const side of [-1, 1]) {
             const bx = x + side * step * 0.3;
             const bt = 40 + wobble(i * 2 + side + 37) * 18;
@@ -654,7 +664,7 @@ function meadowOf(style: 'grass' | 'buds'): Motif {
           stalks += `M${n(x)},92Q${n(x + side * 3)},82 ${n(x + side * 7)},${n(74 + wobble(i + 41) * 6)}`;
         }
       }
-      return el('path', { d: stalks, 'stroke-width': 2 }) + el('path', { d: heads, 'stroke-width': 1.5 });
+      return el('path', { d: stalks, 'stroke-width': 2 }) + el('path', { d: heads, 'stroke-width': 1.5 }) + blooming(blooms);
     },
   };
 }
@@ -688,7 +698,7 @@ function vineOf(style: 'flowers' | 'straight'): Motif {
         leaves += leavesAlong(curve, [0.22, 0.48, 0.74], () => 14, 54, false);
         if (up) flowers += flower(x0 + each / 2, 12, 9);
       }
-      return el('path', { d: stem, 'stroke-width': 2.3 }) + el('path', { d: leaves + flowers, 'stroke-width': 1.5 });
+      return el('path', { d: stem, 'stroke-width': 2.3 }) + el('path', { d: leaves, 'stroke-width': 1.5 }) + blooming(flowers);
     },
   };
 }
@@ -700,7 +710,8 @@ const budPair: Motif = {
   opacity: 0.6,
   draw: () =>
     el('path', { d: 'M34,132C34,100 26,66 22,26M38,132C40,110 48,86 54,58M28,132Q24,123 18,118M44,132Q47,124 53,121', 'stroke-width': 2.2 }) +
-    el('path', { d: flower(22, 22, 12) + flower(54, 52, 10) + leaf(32, 100, -150, 16) + leaf(44, 96, -30, 14), 'stroke-width': 1.5 }),
+    el('path', { d: leaf(32, 100, -150, 16) + leaf(44, 96, -30, 14), 'stroke-width': 1.5 }) +
+    blooming(flower(22, 22, 12) + flower(54, 52, 10)),
 };
 
 const budClosed: Motif = {
@@ -731,7 +742,8 @@ function garlandOf(style: 'flowers' | 'shallow'): Motif {
         const flowers = Array.from({ length: count }, (_, i) => flower(i * each + each / 2, dip + 14, 12)).join('');
         return (
           el('path', { d: parts.map((p) => p.stem).join(''), 'stroke-width': 2.6 }) +
-          el('path', { d: parts.map((p) => p.leaves).join('') + flowers, 'stroke-width': 1.5 })
+          el('path', { d: parts.map((p) => p.leaves).join(''), 'stroke-width': 1.5 }) +
+          blooming(flowers)
         );
       }
       const ends = Array.from({ length: count }, (_, i) => berry(i * each + each / 2, dip, 0, 10, 3)).join('');
@@ -871,6 +883,108 @@ const sprayDown: Motif = {
   },
 };
 
+// More drawings growing in from a side of the page, each in three variants.
+
+/** A rose: an open flower of two rings of petals. */
+const rose = (x: number, y: number, r: number) => flower(x, y, r) + flower(x, y, r * 0.55);
+
+/** Climbing ivy, up along a side of the page: one long stem, two stems, or a short one with berries at its tip. */
+function ivyOf(v: 0 | 1 | 2): Motif {
+  const h = v === 2 ? 170 : 230;
+  const stems: Curve[] =
+    v === 0
+      ? [c4(0, 226, 34, 176, 8, 104, 42, 14)]
+      : v === 1
+        ? [c4(0, 226, 30, 170, 12, 120, 30, 50), c4(0, 182, 30, 156, 52, 122, 64, 84)]
+        : [c4(0, 166, 30, 130, 10, 80, 36, 22)];
+  return {
+    w: v === 1 ? 80 : 70,
+    h,
+    root: 'left',
+    opacity: 0.6,
+    draw: () =>
+      plant(
+        stems.map((curve, i) => ({
+          curve,
+          ts: i ? [0.3, 0.5, 0.7, 0.88] : [0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84, 0.95],
+          len: (t: number) => 19 - t * 6,
+          spread: 62,
+        })),
+        '',
+        2.4,
+        v === 2 ? cluster(36, 22) : '',
+      ),
+  };
+}
+
+/** A rose growing in from a side: one rose with a bud, two roses, or rosebuds only. */
+function roseOf(v: 0 | 1 | 2): Motif {
+  const stem = c4(0, 104, 40, 100, 80, 72, 104, 34);
+  const fork = onCubic(...stem, 0.5);
+  const side = c4(fork.x, fork.y, 64, 70, 70, 62, 72, 50);
+  return {
+    w: 128,
+    h: 112,
+    root: 'left',
+    opacity: 0.6,
+    draw: () =>
+      plant(
+        [
+          { curve: stem, ts: [0.25, 0.45, 0.68], len: () => 17, spread: 52 },
+          { curve: side, ts: [0.45], len: () => 13, spread: 52 },
+        ],
+        '',
+        2.4,
+      ) +
+      blooming(
+        v === 0 ? rose(106, 26, 16) + closedBud(72, 52, 14) : v === 1 ? rose(106, 26, 15) + rose(72, 42, 11) : closedBud(104, 38, 18) + closedBud(72, 52, 14),
+      ),
+  };
+}
+
+/** A flowering branch from a side: rising, drooping, or short and upright; small flowers along it. */
+function blossomOf(v: 0 | 1 | 2): Motif {
+  const stem = v === 0 ? c4(0, 112, 50, 104, 100, 64, 150, 40) : v === 1 ? c4(0, 10, 50, 14, 110, 40, 150, 84) : c4(0, 118, 30, 110, 60, 70, 78, 16);
+  const fork = onCubic(...stem, 0.45);
+  const end = v === 0 ? { x: 112, y: 58 } : v === 1 ? { x: 118, y: 22 } : { x: 96, y: 80 };
+  const twig = c4(fork.x, fork.y, fork.x + (end.x - fork.x) * 0.3, fork.y + (end.y - fork.y) * 0.7, end.x - 8, end.y, end.x, end.y);
+  const flowers = (curve: Curve, ts: number[]) =>
+    ts
+      .map((t) => {
+        const at = onCubic(...curve, t);
+        return flower(at.x, at.y, 8);
+      })
+      .join('');
+  return {
+    w: v === 2 ? 100 : 158,
+    h: v === 1 ? 92 : 122,
+    root: 'left',
+    opacity: 0.6,
+    draw: () =>
+      plant(
+        [
+          { curve: stem, ts: [0.2, 0.5, 0.8], len: () => 14, spread: 50 },
+          { curve: twig, ts: [0.5], len: () => 12, spread: 50 },
+        ],
+        '',
+        2.4,
+      ) + blooming(flowers(stem, [0.36, 0.64, 1]) + flowers(twig, [1])),
+  };
+}
+
+/** A fern frond growing in from a side: rising, straight across, or hanging down. */
+function frondOf(v: 0 | 1 | 2): Motif {
+  const rachis = v === 0 ? c4(0, 80, 60, 72, 120, 48, 170, 20) : v === 1 ? c4(0, 40, 60, 38, 120, 36, 176, 32) : c4(0, 24, 60, 28, 120, 46, 166, 76);
+  return {
+    w: 184,
+    h: v === 0 ? 96 : v === 1 ? 76 : 98,
+    root: 'left',
+    opacity: 0.6,
+    draw: () =>
+      plant([{ curve: rachis, ts: [0.18, 0.26, 0.34, 0.42, 0.5, 0.58, 0.66, 0.74, 0.82, 0.9], len: (t) => 22 * (1.08 - t), spread: 64, pairs: true }], '', 2.4),
+  };
+}
+
 export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = {
   bough,
   trail,
@@ -884,6 +998,10 @@ export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = {
   laurel,
   tendril,
   spray,
+  ivy: ivyOf(0),
+  rose: roseOf(0),
+  blossom: blossomOf(0),
+  frond: frondOf(0),
 };
 
 /** Each drawing's variants, the drawing itself first: all of a kind grow from the same side and are drawn alike. */
@@ -900,6 +1018,10 @@ export const VARIANTS: Readonly<Record<DecorationKind, readonly Motif[]>> = {
   laurel: [laurel, laurelBranch, laurelWide],
   tendril: [tendril, tendrilLong, tendrilBerries],
   spray: [spray, sprayUp, sprayDown],
+  ivy: [ivyOf(0), ivyOf(1), ivyOf(2)],
+  rose: [roseOf(0), roseOf(1), roseOf(2)],
+  blossom: [blossomOf(0), blossomOf(1), blossomOf(2)],
+  frond: [frondOf(0), frondOf(1), frondOf(2)],
 };
 
 /** The drawing an ornament is drawn with: its kind's, in the variant asked for (the first when there is no such one). */

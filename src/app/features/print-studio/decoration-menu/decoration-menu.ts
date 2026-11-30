@@ -22,7 +22,15 @@ const NEW_SIZE: Readonly<Record<DecorationKind, number>> = {
   laurel: 0.13,
   tendril: 0.1,
   spray: 0.08,
+  ivy: 0.26,
+  rose: 0.12,
+  blossom: 0.12,
+  frond: 0.08,
 };
+/** How far the widest new ornament reaches from its middle, as a share of the page's shorter side. */
+const ADD_REACH = Math.max(...DECORATION_KINDS.flatMap((k) => VARIANTS[k].map((m) => (NEW_SIZE[k] * m.w) / m.h / 2)));
+/** How wide the add menu is on the screen. */
+const MENU_WIDTH = 280;
 /** How near the border (a share of the page's shorter side) a new ornament that can grow out of it is put onto it. */
 const NEW_ROOT_SNAP = 0.08;
 
@@ -55,6 +63,9 @@ const NEW_ROOT_SNAP = 0.08;
       padding: 0;
       color: var(--ink-2);
       font-size: var(--text-sm);
+    }
+    .menu-row:has(> .variant:hover, > .variant:focus-visible) > .menu-item:first-child {
+      background: var(--sheet-2);
     }
     .menu-row > .variant.current {
       color: var(--focus);
@@ -89,8 +100,15 @@ export class DecorationMenu {
     this.open.set({ x: at.x, y: at.y, index: at.index });
   }
 
-  openPage(at: { x: number; y: number; at: { x: number; y: number } }): void {
-    this.open.set({ x: at.x, y: at.y, at: at.at });
+  /**
+   * The add menu, beside where it was asked for rather than over it: as far off as the widest new ornament reaches
+   * from there (on the screen, the page `page` pixels big), on whichever side has the room, so what is added shows whole.
+   */
+  openPage(at: { x: number; y: number; at: { x: number; y: number }; page?: { w: number; h: number } }): void {
+    const short = at.page ? Math.min(at.page.w, at.page.h) : 0;
+    const reach = ADD_REACH * short + 20;
+    const x = at.x + reach + MENU_WIDTH <= window.innerWidth - 8 || at.x - reach - MENU_WIDTH < 8 ? at.x + reach : at.x - reach - MENU_WIDTH;
+    this.open.set({ x, y: at.y - 40, at: at.at });
   }
 
   close(): void {

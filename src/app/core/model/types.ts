@@ -442,7 +442,23 @@ export function anchorShares(anchor: Anchor): { x: number; y: number } {
 }
 
 /** The drawings a page can be decorated with (see core/poster/decoration-motifs.ts). */
-export type DecorationKind = 'bough' | 'trail' | 'sprig' | 'fern' | 'meadow' | 'vine' | 'bud' | 'garland' | 'willow' | 'laurel' | 'tendril' | 'spray';
+export type DecorationKind =
+  | 'bough'
+  | 'trail'
+  | 'sprig'
+  | 'fern'
+  | 'meadow'
+  | 'vine'
+  | 'bud'
+  | 'garland'
+  | 'willow'
+  | 'laurel'
+  | 'tendril'
+  | 'spray'
+  | 'ivy'
+  | 'rose'
+  | 'blossom'
+  | 'frond';
 
 /** How strongly the ornaments are drawn (see PrintSettings.decorationInk). */
 export type DecorationInk = 'light' | 'medium' | 'strong';
@@ -462,6 +478,10 @@ export const DECORATION_KINDS: readonly DecorationKind[] = [
   'laurel',
   'tendril',
   'spray',
+  'ivy',
+  'rose',
+  'blossom',
+  'frond',
 ];
 
 /**

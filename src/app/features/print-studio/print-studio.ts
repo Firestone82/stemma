@@ -111,7 +111,7 @@ export class PrintStudio {
   }
 
   /** The page's own menu (right click on nothing else): adding an ornament there. */
-  protected openPageMenu(at: { x: number; y: number; at: { x: number; y: number } }): void {
+  protected openPageMenu(at: { x: number; y: number; at: { x: number; y: number }; page: { w: number; h: number } }): void {
     this.closeMenus();
     this.decorationMenu()?.openPage(at);
   }
