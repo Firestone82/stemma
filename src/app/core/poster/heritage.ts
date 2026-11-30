@@ -29,9 +29,11 @@ export const palette = {
   /** The sex accent: the band down the card's edge and the tint of the card. */
   male: '#2f4e7a',
   female: '#8e2e45',
+  transgender: '#5f3f80',
   other: '#6b6557',
   cardMale: '#f1f0e8',
   cardFemale: '#f8ecdf',
+  cardTransgender: '#f3ebe6',
   /** The slash across the rings of a couple who divorced, and the badge of a mistake. */
   break: '#9c2f22',
   warn: '#b8862b',

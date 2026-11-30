@@ -44,6 +44,7 @@ export class NewPersonFields {
   protected readonly sexes = computed<SegmentOption<Sex>[]>(() => [
     { value: 'female', label: this.t('sex.female') },
     { value: 'male', label: this.t('sex.male') },
+    { value: 'transgender', label: this.t('sex.transgenderShort'), title: this.t('sex.transgender') },
     { value: 'other', label: this.t('sex.other') },
     { value: 'unknown', label: this.t('sex.unknown') },
   ]);

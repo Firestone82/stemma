@@ -26,6 +26,8 @@ export const cs: Catalogue = {
 
   'sex.female': 'Žena',
   'sex.male': 'Muž',
+  'sex.transgender': 'Transgender',
+  'sex.transgenderShort': 'Trans',
   'sex.other': 'Jiné',
   'sex.unknown': 'Neznámé',
 

@@ -6,6 +6,8 @@ export interface SegmentOption<T> {
   /** Language of the label, when it is not the app's (language names). */
   lang?: string;
   disabled?: boolean;
+  /** The whole word, when the label is a short form of it (a tooltip, and what screen readers say). */
+  title?: string;
 }
 
 /** A row of mutually exclusive choices that looks like tabs (a radio group). */

@@ -48,7 +48,7 @@ export interface ColorAssignment {
   legend: LegendEntry[];
 }
 
-const SEX_TINCTURE: Record<Sex, Tincture> = { male: 'azure', female: 'sanguine', other: 'vert', unknown: 'argent' };
+const SEX_TINCTURE: Record<Sex, Tincture> = { male: 'azure', female: 'sanguine', transgender: 'purpure', other: 'vert', unknown: 'argent' };
 
 /**
  * Colours for everyone in the tree. `lineage` gives the surname a person was
@@ -94,7 +94,7 @@ export function assignColors(
         byPerson.set(p.id, SEX_TINCTURE[p.sex]);
         counts.set(p.sex, (counts.get(p.sex) ?? 0) + 1);
       }
-      const order: Sex[] = ['female', 'male', 'other', 'unknown'];
+      const order: Sex[] = ['female', 'male', 'transgender', 'other', 'unknown'];
       // Keyed by sex; the interface and prints put it in words.
       const legend = order.filter((s) => counts.has(s)).map((s) => ({ key: s, label: s, tincture: SEX_TINCTURE[s], count: counts.get(s)! }));
       return { byPerson, legend };

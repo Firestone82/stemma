@@ -56,6 +56,9 @@ describe('Czech surnames', () => {
     expect(czechSurnameFor('Mikulová', 'male')).toBe('Mikula');
     expect(czechSurnameFor('Mikula', 'male')).toBe('Mikula');
     expect(czechSurnameFor('Mikula', 'unknown')).toBe('Mikula');
+    // Transgender people keep the surname as it is written.
+    expect(czechSurnameFor('Mikula', 'transgender')).toBe('Mikula');
+    expect(czechSurnameFor('Mikulová', 'transgender')).toBe('Mikulová');
     expect(czechSurnameFor('', 'female')).toBe('');
   });
 });

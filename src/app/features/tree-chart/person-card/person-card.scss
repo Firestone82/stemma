@@ -25,6 +25,10 @@
   fill: var(--t-card-female);
 }
 
+:host(.tinted[data-sex='transgender']) .card-shape {
+  fill: var(--t-card-transgender);
+}
+
 /* Someone whose name nobody knows: a dashed outline and a quieter "Unknown". */
 :host(.unknown) .card-shape {
   stroke: var(--t-muted);
@@ -103,6 +107,10 @@
   stroke: var(--t-female);
 }
 
+:host([data-sex='transgender']) .sex-mark {
+  stroke: var(--t-transgender);
+}
+
 /* The sex as an accent: a band down the left edge (and the card tinted, above). */
 .accent {
   fill: var(--t-faint);
@@ -114,6 +122,10 @@
 
 :host([data-sex='female']) .accent {
   fill: var(--t-female);
+}
+
+:host([data-sex='transgender']) .accent {
+  fill: var(--t-transgender);
 }
 
 /* A stand-in for someone who has their own card elsewhere on the chart. */
