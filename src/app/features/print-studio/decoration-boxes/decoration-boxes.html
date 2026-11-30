@@ -25,8 +25,28 @@
     @for (corner of corners; track corner) {
       <span class="handle" [class]="corner" (pointerdown)="onDown($event, i, corner)"></span>
     }
+    @if (stretches(b.kind)) {
+      @for (side of sides; track side) {
+        <span class="handle side" [class]="'handle side ' + side" (pointerdown)="onDown($event, i, side)"></span>
+      }
+    }
   </div>
 }
 @if (ghostBox(); as g) {
   <div class="decoration-ghost" [style.left.%]="g.x * 100" [style.top.%]="g.y * 100" [style.width.%]="g.w * 100" [style.height.%]="g.h * 100"></div>
+}
+@if (snapLines().length || snapGaps().length) {
+  <svg class="snap" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+    @for (l of snapLines(); track $index) {
+      <line [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
+    }
+    @for (g of snapGaps(); track $index) {
+      <line class="gap" [attr.x1]="g.x1" [attr.y1]="g.y1" [attr.x2]="g.x2" [attr.y2]="g.y2" />
+    }
+  </svg>
+  @for (g of snapGaps(); track $index) {
+    @if (g.mm) {
+      <span class="gap-label" [style.left.%]="((g.x1 + g.x2) / 2) * 100" [style.top.%]="((g.y1 + g.y2) / 2) * 100">{{ g.mm }} mm</span>
+    }
+  }
 }

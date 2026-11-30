@@ -444,14 +444,47 @@ export function anchorShares(anchor: Anchor): { x: number; y: number } {
 }
 
 /** The drawings a page can be decorated with (see core/poster/decoration-motifs.ts). */
-export type DecorationKind = 'bough' | 'trail' | 'sprig' | 'fern' | 'meadow' | 'garland' | 'laurel' | 'spray';
+export type DecorationKind =
+  | 'bough'
+  | 'trail'
+  | 'sprig'
+  | 'fern'
+  | 'meadow'
+  | 'vine'
+  | 'bud'
+  | 'garland'
+  | 'willow'
+  | 'laurel'
+  | 'tendril'
+  | 'spray'
+  | 'ivy'
+  | 'rose'
+  | 'blossom'
+  | 'frond';
 
 /** How strongly the ornaments are drawn (see PrintSettings.decorationInk). */
 export type DecorationInk = 'light' | 'medium' | 'strong';
 
 export const DECORATION_INKS: readonly DecorationInk[] = ['light', 'medium', 'strong'];
 
-export const DECORATION_KINDS: readonly DecorationKind[] = ['bough', 'trail', 'sprig', 'fern', 'meadow', 'garland', 'laurel', 'spray'];
+export const DECORATION_KINDS: readonly DecorationKind[] = [
+  'bough',
+  'trail',
+  'sprig',
+  'fern',
+  'meadow',
+  'vine',
+  'bud',
+  'garland',
+  'willow',
+  'laurel',
+  'tendril',
+  'spray',
+  'ivy',
+  'rose',
+  'blossom',
+  'frond',
+];
 
 /**
  * An ornament on the printed page: its top left corner as shares of the page's width and height, and its height
@@ -464,6 +497,10 @@ export interface DecorationPlace {
   size: number;
   /** Drawn the other way round, left for right: a bough then grows from the right-hand border. */
   flip?: boolean;
+  /** Which of its kind's drawings it is drawn with (see VARIANTS): the first when not set. */
+  variant?: number;
+  /** Drawn so many times as wide as its drawing has it, as tall as ever (only drawings that can be: a meadow, a garland, a vine). */
+  stretch?: number;
   /**
    * It grows out of the border (the frame, or the margin without one): the side it grows from stands on the
    * border wherever the border is, whatever the paper; `x` or `y` across that side is then not used.

@@ -1,5 +1,5 @@
 import { DecorationInk, DecorationKind, DecorationPlace } from '../model/types';
-import { INK, MOTIFS, rootSide } from './decoration-motifs';
+import { INK, MOTIFS, motifOf, rootSide } from './decoration-motifs';
 import { palette } from './heritage';
 import { Rect } from './poster-types';
 import { el, n } from './svg';
@@ -7,6 +7,7 @@ import { el, n } from './svg';
 /** An ornament where it is drawn on the page, in the page's units. */
 export interface PlacedDecoration extends Rect {
   kind: DecorationKind;
+  variant?: number;
   flip: boolean;
   rooted: boolean;
 }
@@ -121,14 +122,19 @@ export function sprays(area: Rect, occupied: readonly Rect[], lettering: readonl
 export function placeDecorations(list: readonly DecorationPlace[], page: { w: number; h: number }, border: Rect): PlacedDecoration[] {
   const short = Math.min(page.w, page.h);
   return list.map((d) => {
-    const motif = MOTIFS[d.kind];
+    const motif = motifOf(d);
     const h = d.size * short;
-    const w = (motif.w / motif.h) * h;
-    const out: PlacedDecoration = { kind: d.kind, x: d.x * page.w, y: d.y * page.h, w, h, flip: !!d.flip, rooted: !!d.rooted };
+    const w = Math.min(border.w, (motif.w / motif.h) * h * stretchOf(d));
+    const out: PlacedDecoration = { kind: d.kind, variant: d.variant, x: d.x * page.w, y: d.y * page.h, w, h, flip: !!d.flip, rooted: !!d.rooted };
     // Inside the border, whatever paper it was placed on: nothing reaches past the frame onto the edge of the paper.
     const inside = { ...out, x: Math.min(border.x + border.w - w, Math.max(border.x, out.x)), y: Math.min(border.y + border.h - h, Math.max(border.y, out.y)) };
     return d.rooted ? root(inside, border) : inside;
   });
+}
+
+/** How many times as wide as its drawing an ornament is drawn: 1 for a drawing that cannot be drawn wider. */
+export function stretchOf(d: { kind: DecorationKind; stretch?: number }): number {
+  return MOTIFS[d.kind].stretches && d.stretch && d.stretch > 0 ? d.stretch : 1;
 }
 
 /** An ornament moved onto the side of the border it grows from. */
@@ -146,6 +152,10 @@ export function decorationPlaces(list: readonly PlacedDecoration[], page: { w: n
   const short = Math.min(page.w, page.h);
   return list.map((d) => {
     const place: DecorationPlace = { kind: d.kind, x: d.x / page.w, y: d.y / page.h, size: d.h / short };
+    if (d.variant) place.variant = d.variant;
+    const motif = motifOf(d);
+    const stretch = d.w / ((motif.w / motif.h) * d.h);
+    if (motif.stretches && Math.abs(stretch - 1) > 0.001) place.stretch = Math.round(stretch * 1000) / 1000;
     if (d.flip) place.flip = true;
     if (d.rooted) place.rooted = true;
     return place;
@@ -157,7 +167,7 @@ export function drawDecorations(list: readonly PlacedDecoration[], ink: Decorati
   const weight = INK[ink];
   return list
     .map((d, i) => {
-      const motif = MOTIFS[d.kind];
+      const motif = motifOf(d);
       const k = d.h / motif.h;
       return el(
         'g',
@@ -175,7 +185,7 @@ export function drawDecorations(list: readonly PlacedDecoration[], ink: Decorati
           'aria-hidden': 'true',
         },
         // Every line of the drawing heavier or lighter by the strength asked for.
-        motif.draw().replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${n(Number(w) * weight.stroke)}"`),
+        motif.draw(d.w / k).replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${n(Number(w) * weight.stroke)}"`),
       );
     })
     .join('');

@@ -53,6 +53,8 @@ export class PrintPreview {
   readonly border = input<LegendBox | null>(null);
   /** An ornament about to be added, drawn faintly where it would go (see DecorationMenu.preview). */
   readonly decorationGhost = input<DecorationBox | null>(null);
+  /** How big the page is on paper, in millimetres (none on a page that is not paper): gaps are measured in it. */
+  readonly pageMm = input<{ w: number; h: number } | null>(null);
   /** How strongly the ornaments are drawn (PrintSettings.decorationInk). */
   readonly decorationInk = input<DecorationInk | undefined>(undefined);
   /** The ornaments as they are to be kept, after one was moved, resized or removed. */
@@ -60,7 +62,7 @@ export class PrintPreview {
   /** An ornament's menu was asked for (right click): which one, and where. */
   readonly decorationMenu = output<{ index: number; x: number; y: number }>();
   /** The menu of the page itself was asked for (a right click on nothing else): where, on the screen and as shares of the page. */
-  readonly pageMenu = output<{ x: number; y: number; at: { x: number; y: number } }>();
+  readonly pageMenu = output<{ x: number; y: number; at: { x: number; y: number }; page: { w: number; h: number } }>();
   /** How many cards have been moved by hand. */
   readonly moved = input(0);
   /** All of them back where the layout has them. */
@@ -1326,7 +1328,7 @@ export class PrintPreview {
     if (at.x < 0 || at.y < 0 || at.x > 1 || at.y > 1) return false;
     this.lineSel.set(null);
     if (this.selected().size) this.selected.set(new Set());
-    this.pageMenu.emit({ x, y, at });
+    this.pageMenu.emit({ x, y, at, page: { w: page.width, h: page.height } });
     return true;
   }
 

@@ -37,6 +37,7 @@
         [border]="model.poster()?.border ?? null"
         [decorationGhost]="decorationMenuRef.preview()"
         [decorationInk]="model.settings().decorationInk"
+        [pageMm]="model.poster()?.paper ? { w: model.poster()!.paper!.widthMm, h: model.poster()!.paper!.heightMm } : null"
         (decorationsChange)="model.set({ decorations: $event })"
         (decorationMenu)="openDecorationMenu($event)"
         (pageMenu)="openPageMenu($event)"

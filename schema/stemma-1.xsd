@@ -403,7 +403,7 @@
     <xs:attribute name="showLegend" type="xs:boolean" default="true"/>
     <xs:attribute name="showFrame" type="xs:boolean" default="true"/>
     <xs:attribute name="showDecorations" type="xs:boolean" default="false"/>
-    <!-- 1.9: the ornaments placed by hand, in place of those the page places by itself: "kind:x,y,size[,flags]" with a space between them (kind bough, trail, sprig or spray; x y the top left corner as shares of the page; size the height as a share of its shorter side; flags f mirrored, r standing on the border), or "none". -->
+    <!-- 1.9: the ornaments placed by hand, in place of those the page places by itself: "kind[.variant]:x,y,size[,flags[,stretch]]" with a space between them (variant 1 or 2 for the kind's other drawings; kind bough, trail, sprig, fern, meadow, vine, bud, garland, willow, laurel, tendril, spray, ivy, rose, blossom or frond; x y the top left corner as shares of the page; size the height as a share of its shorter side; flags f mirrored, r standing on the border; stretch how many times as wide as its drawing, for a meadow, a vine or a garland), or "none". -->
     <xs:attribute name="decorations" type="xs:string"/>
     <!-- 1.9: how strongly the ornaments are drawn: light (when absent), medium or strong. -->
     <xs:attribute name="decorationInk" type="xs:string"/>
