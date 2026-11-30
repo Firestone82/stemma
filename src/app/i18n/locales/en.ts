@@ -1059,6 +1059,7 @@ export const en = {
   'print.subtitlePlaceholder': 'Generations and people, filled in for you',
   'print.print': 'Print',
   'print.busy': 'Preparing…',
+  'print.wordHint': 'Save the families on this print as a Word document',
   'print.failed': 'The file could not be made.',
   'print.unsupported': 'Saving files is not available here.',
 } satisfies Record<string, Message>;

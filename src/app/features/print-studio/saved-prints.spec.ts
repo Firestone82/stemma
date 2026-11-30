@@ -5,6 +5,8 @@ import { DEFAULT_PRINT, PrintSettings } from '../../core/model/types';
 import { TreeStore } from '../../core/store/tree-store';
 import { parseTree } from '../../core/xml/parser';
 import { serializeTree } from '../../core/xml/serializer';
+import { PosterResult } from '../../core/poster/poster';
+import { ChartModel } from '../../state/chart-model';
 import { DocumentActions } from '../../state/document-actions';
 import { Shortcuts } from '../../state/shortcuts';
 import { I18n } from '../../i18n/i18n';
@@ -246,5 +248,22 @@ describe('print settings for the whole family', () => {
     expect(back.print?.centerId).toBeNull();
     expect(back.savedPrints?.map((s) => [s.centerId, s.paper])).toEqual([[null, 'A0']]);
     expect(savedPrintOf(back, null)?.paper).toBe('A0');
+  });
+});
+
+describe('the Word document of a print', () => {
+  it('sets out the families of everyone on the page, with no need to choose them again', async () => {
+    const store = TestBed.inject(TreeStore);
+    const model = TestBed.inject(PrintModel);
+    const keyOf = TestBed.inject(ChartModel).familyKeyOf;
+    store.load(sampleDocument());
+    const shown = ['I3', 'I4', 'I22', 'I26'];
+    model.poster.set({ shown } as unknown as PosterResult);
+    const families = [...new Set(shown.map((id) => keyOf().get(id) ?? ''))];
+    expect(families.length).toBeGreaterThan(1);
+    const save = vi.spyOn(TestBed.inject(DocumentActions), 'saveFamilyDocument').mockResolvedValue();
+    await model.output('word');
+    expect(save).toHaveBeenCalledWith(families);
+    expect(model.busy()).toBeNull();
   });
 });
