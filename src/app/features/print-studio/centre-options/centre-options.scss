@@ -147,3 +147,11 @@
     pointer-events: none;
   }
 }
+
+/* Saved settings for the whole family, as the pickers mark people with saved settings. */
+.saved-mark {
+  display: inline-flex;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--ink-2);
+}

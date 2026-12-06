@@ -6,6 +6,7 @@ import { MessageKey } from '../../../i18n/locales';
 import { Icon } from '../../../shared/icon/icon';
 import { SearchOption, SearchSelect } from '../../../shared/search-select/search-select';
 import { Switch } from '../../../shared/switch/switch';
+import { savedPrintForCouple, savedPrintOf } from '../../../core/model/operations';
 import { PrintModel } from '../print-model';
 import { TreeStore } from '../../../core/store/tree-store';
 
@@ -33,8 +34,18 @@ export class CentreOptions {
 
   private readonly store = inject(TreeStore);
 
-  /** Everyone, for the person in the middle. */
-  protected readonly people = computed<SearchOption[]>(() => this.model.people().map((p) => ({ id: p.id, label: p.name, detail: p.dates })));
+  /** The symbol by someone (or a couple) print settings were saved for, so they stand out when searching. */
+  private readonly savedMark = computed(() => ({ icon: 'printer', label: this.t('print.hasSaved') }));
+
+  /** Everyone, for the person in the middle; marked when choosing them brings back saved settings. */
+  protected readonly people = computed<SearchOption[]>(() => {
+    const doc = this.store.doc();
+    const mark = this.savedMark();
+    return this.model.people().map((p) => ({ id: p.id, label: p.name, detail: p.dates, mark: savedPrintOf(doc, p.id) ? mark : undefined }));
+  });
+
+  /** Whether settings were saved for the whole family. */
+  protected readonly wholeSaved = computed(() => !!savedPrintOf(this.store.doc(), null));
 
   /** The person last in the middle, to go back to when the whole family is switched off. */
   private readonly lastMiddle = signal('');
@@ -75,10 +86,14 @@ export class CentreOptions {
     this.model.addPerson(id);
   }
 
-  protected readonly partners = computed<SearchOption[]>(() => [
-    ...this.model.partners().map((p) => ({ id: p.id, label: p.label })),
-    { id: '', label: this.t('print.nobody') },
-  ]);
+  /** The partners of the one in the middle, and nobody; marked where settings were saved for that couple. */
+  protected readonly partners = computed<SearchOption[]>(() => {
+    const doc = this.store.doc();
+    const middle = this.model.middleId();
+    const mark = this.savedMark();
+    const kept = (partnerId: string | null) => (middle && savedPrintForCouple(doc, middle, partnerId) ? mark : undefined);
+    return [...this.model.partners().map((p) => ({ id: p.id, label: p.label, mark: kept(p.id) })), { id: '', label: this.t('print.nobody'), mark: kept(null) }];
+  });
 
   protected readonly range = GAP_PERCENT;
 

@@ -10,6 +10,9 @@
   (keydown)="onButtonKey($event)"
 >
   <span class="label">{{ current()?.label ?? '' }}</span>
+  @if (current()?.mark; as mark) {
+    <span class="mark" role="img" [attr.aria-label]="mark.label" [title]="mark.label"><stemma-icon [name]="mark.icon" [size]="13" /></span>
+  }
   @if (current()?.detail; as detail) {
     <span class="detail">{{ detail }}</span>
   }
@@ -46,6 +49,9 @@
           (pointerenter)="active.set(i)"
         >
           <span class="name">{{ o.label }}</span>
+          @if (o.mark; as mark) {
+            <span class="mark" role="img" [attr.aria-label]="mark.label" [title]="mark.label"><stemma-icon [name]="mark.icon" [size]="13" /></span>
+          }
           @if (o.detail) {
             <span class="dates">{{ o.detail }}</span>
           }

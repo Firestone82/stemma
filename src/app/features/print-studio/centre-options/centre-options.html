@@ -1,6 +1,13 @@
 <h3 id="print-g-middle">{{ t('print.middle') }}</h3>
 <div class="studio-option">
-  <stemma-switch [checked]="model.wholeFamily()" (checkedChange)="setWhole($event)">{{ t('print.wholeFamily') }}</stemma-switch>
+  <stemma-switch [checked]="model.wholeFamily()" (checkedChange)="setWhole($event)"
+    >{{ t('print.wholeFamily') }}
+    @if (wholeSaved()) {
+      <span class="saved-mark" role="img" [attr.aria-label]="t('print.hasSaved')" [title]="t('print.hasSaved')"
+        ><stemma-icon name="printer" [size]="13"
+      /></span>
+    }
+  </stemma-switch>
   <span class="hint">{{ t('print.wholeFamilySwitchHint') }}</span>
 </div>
 @if (model.wholeFamily()) {
