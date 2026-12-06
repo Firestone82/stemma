@@ -288,15 +288,19 @@ describe('XML format', () => {
         moves: { I7: { x: 30, y: -14.5 }, I12: { x: 0, y: 66 } },
         added: ['I14', 'I3'],
         flipped: ['I11'],
+        siblingPlans: { F1: 'column', F5: 'row' },
       };
       const xml = serializeTree(doc);
-      expect(xml).toMatch(/<print [^>]*tight="true" unionText="true" titleAt="0.25 0.9" moves="I7:30,-14.5 I12:0,66" added="I14 I3" flipped="I11"/);
+      expect(xml).toMatch(
+        /<print [^>]*tight="true" unionText="true" titleAt="0.25 0.9" moves="I7:30,-14.5 I12:0,66" added="I14 I3" flipped="I11" siblingPlans="F1:column F5:row"/,
+      );
       expect(roundTrip(doc)).toEqual(doc);
       // None of it is written for a print left as it comes, and what is not a place is dropped.
       doc.print = { ...DEFAULT_PRINT };
-      expect(serializeTree(doc)).not.toMatch(/tight|unionText|titleAt|moves|added|flipped/);
-      const odd = parseTree(xml.replace('I12:0,66', 'I12:left,66').replace('titleAt="0.25 0.9"', 'titleAt="2 x"')).doc.print!;
+      expect(serializeTree(doc)).not.toMatch(/tight|unionText|titleAt|moves|added|flipped|siblingPlans/);
+      const odd = parseTree(xml.replace('I12:0,66', 'I12:left,66').replace('titleAt="0.25 0.9"', 'titleAt="2 x"').replace('F5:row', 'F5:diagonal')).doc.print!;
       expect(odd.moves).toEqual({ I7: { x: 30, y: -14.5 } });
+      expect(odd.siblingPlans).toEqual({ F1: 'column' });
       expect(odd.titleAt).toBeUndefined();
     });
 

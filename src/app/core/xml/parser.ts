@@ -14,6 +14,8 @@ import {
   DecorationKind,
   DecorationPlace,
   LEGEND_GAP_MAX,
+  SIBLING_PLANS,
+  SiblingPlan,
   LETTERING_CM,
   DEFAULT_VIEW,
   END_REASON_VALUES,
@@ -206,6 +208,7 @@ const KNOWN = {
       'omitted',
       'families',
       'flipped',
+      'siblingPlans',
       'ancestors',
       'descendants',
       'branches',
@@ -556,6 +559,14 @@ class Reader {
     if (families.length) print.families = families;
     const flipped = [...new Set((el.getAttribute('flipped') ?? '').split(/\s+/).filter(Boolean))];
     if (flipped.length) print.flipped = flipped;
+    // "F3:column F7:row": brothers and sisters arranged by hand, by their parents' family.
+    const siblingPlans: Record<string, SiblingPlan> = {};
+    for (const part of (el.getAttribute('siblingPlans') ?? '').split(/\s+/).filter(Boolean)) {
+      const cut = part.lastIndexOf(':');
+      const plan = part.slice(cut + 1) as SiblingPlan;
+      if (cut > 0 && SIBLING_PLANS.includes(plan)) siblingPlans[part.slice(0, cut)] = plan;
+    }
+    if (Object.keys(siblingPlans).length) print.siblingPlans = siblingPlans;
     const box = parseLegendBox(el.getAttribute('legendBox'));
     if (box) print.legendBox = box;
     const decorations = parseDecorations(el.getAttribute('decorations'));
