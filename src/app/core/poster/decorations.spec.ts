@@ -1,5 +1,5 @@
 import { DECORATION_KINDS } from '../model/types';
-import { MOTIFS } from './decoration-motifs';
+import { MOTIFS, VARIANTS } from './decoration-motifs';
 import { autoDecorations, decorationPlaces, drawDecorations, placeDecorations, sprays } from './decorations';
 
 describe('poster decorations', () => {
@@ -121,6 +121,21 @@ describe('poster decorations', () => {
     // A drawing that cannot be drawn wider keeps its shape.
     const [sprig] = placeDecorations([{ kind: 'sprig', x: 0, y: 0, size: 0.2, stretch: 3 }], { w: 600, h: 400 }, border);
     expect(sprig.w / sprig.h).toBeCloseTo(160 / 180);
+  });
+
+  it('adds distinct floral variants that generate more stems at a larger width', () => {
+    for (const kind of ['meadow', 'vine', 'garland'] as const) {
+      const variants = VARIANTS[kind];
+      expect(variants.length).toBeGreaterThan(3);
+      expect(new Set(variants.map((motif) => motif.draw())).size).toBe(variants.length);
+      for (const motif of variants.slice(3)) {
+        const original = motif.draw(motif.w);
+        const wider = motif.draw(motif.w * 2.5);
+        expect(motif.stretches).toBe(true);
+        expect(wider.length).toBeGreaterThan(original.length * 1.5);
+        expect(wider).not.toMatch(/NaN|Infinity/);
+      }
+    }
   });
 
   it('grows every drawing out of a side of the border', () => {

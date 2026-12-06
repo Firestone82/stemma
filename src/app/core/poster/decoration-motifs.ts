@@ -1004,16 +1004,141 @@ export const MOTIFS: Readonly<Record<DecorationKind, Motif>> = {
   frond: frondOf(0),
 };
 
+/** Rounded petals with a dotted centre, or a bell hanging from the end of a stem. */
+function gardenFlower(x: number, y: number, radius: number, shape: 'daisy' | 'poppy' | 'bell'): string {
+  if (shape === 'bell') {
+    const r = radius;
+    return (
+      `M${n(x)},${n(y - r)}Q${n(x - r)},${n(y - r / 2)} ${n(x - r)},${n(y + r / 2)}` +
+      `Q${n(x - r / 2)},${n(y + r)} ${n(x)},${n(y + r / 2)}Q${n(x + r / 2)},${n(y + r)} ${n(x + r)},${n(y + r / 2)}` +
+      `Q${n(x + r)},${n(y - r / 2)} ${n(x)},${n(y - r)}Z M${n(x)},${n(y + r / 2)}v${n(r / 2)}`
+    );
+  }
+  const count = shape === 'daisy' ? 8 : 4;
+  const point = (angle: number, r: number) => `${n(x + Math.cos(angle) * r)},${n(y + Math.sin(angle) * r)}`;
+  const petals = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 2 * Math.PI - Math.PI / 2;
+    const spread = Math.PI / count;
+    const base = point(angle, radius * 0.24);
+    return `M${base}C${point(angle - spread, radius * 1.2)} ${point(angle + spread, radius * 1.2)} ${base}Z`;
+  }).join('');
+  const centre = radius * 0.24;
+  return petals + `M${point(0, centre)}A${n(centre)},${n(centre)} 0 1 0 ${point(Math.PI, centre)}A${n(centre)},${n(centre)} 0 1 0 ${point(0, centre)}`;
+}
+
+/** A strip of flowers whose spacing, stems and blooms vary as it is widened. */
+function flowerBed(style: 'daisies' | 'poppies' | 'bluebells'): Motif {
+  const h = 104;
+  return {
+    ...meadow,
+    h,
+    draw: (width = meadow.w) => {
+      const count = Math.max(1, Math.round(width / (style === 'poppies' ? 60 : 39)));
+      const step = width / count;
+      let stems = '';
+      let foliage = '';
+      let blooms = '';
+      for (let i = 0; i < count; i++) {
+        const seed = i * 7 + 73;
+        const x = step * (i + 0.5);
+        const lean = (wobble(seed) - 0.5) * step * 0.46;
+        const top = 22 + wobble(seed + 1) * (style === 'daisies' ? 29 : 19);
+        const bend = c4(x, h, x - lean * 0.6, 79, x + lean * 0.5, 48, x + lean, top);
+        stems += cubicPath(...bend);
+        foliage += leavesAlong(bend, [0.27, 0.52], (t) => 15 - t * 5, 51, style === 'poppies');
+        if (style === 'bluebells') {
+          for (let j = 0; j < 3; j++) {
+            const side = j % 2 ? -1 : 1;
+            const anchor = onCubic(...bend, 0.94 - j * 0.13);
+            const bx = anchor.x + side * step * 0.23;
+            const y = anchor.y - 5;
+            stems += cubicPath(...c4(anchor.x, anchor.y, anchor.x, y - 10, bx, y - 10, bx, y));
+            blooms += gardenFlower(bx, y + 6, Math.min(7, step * 0.16), 'bell');
+          }
+        } else {
+          const radius = Math.min(step * 0.22, (style === 'poppies' ? 13 : 9) + wobble(seed + 2) * 4);
+          blooms += gardenFlower(x + lean, top, radius, style === 'poppies' ? 'poppy' : 'daisy');
+        }
+      }
+      return el('path', { d: stems, 'stroke-width': 2.1 }) + el('path', { d: foliage, 'stroke-width': 1.4 }) + blooming(blooms);
+    },
+  };
+}
+
+/** A low flowering border or a series of curved stems with berries and buds. */
+function gardenVine(buds: boolean): Motif {
+  const h = buds ? 74 : 62;
+  return {
+    ...vine,
+    h,
+    draw: (width = vine.w) => {
+      const bend = c4(0, h, width * 0.28, 38, width * 0.7, h - 4, width, h - 19);
+      const count = Math.max(2, Math.round(width / (buds ? 42 : 34)));
+      const ts = Array.from({ length: count }, (_, i) => (i + 0.5) / count);
+      let shoots = '';
+      let blooms = '';
+      for (const [i, t] of ts.entries()) {
+        const stem = onCubic(...bend, t);
+        const x = stem.x + (wobble(i + 100) - 0.5) * Math.min(12, (width / count) * 0.4);
+        const y = stem.y - 17 - wobble(i + 104) * (buds ? 18 : 9);
+        shoots += cubicPath(...c4(stem.x, stem.y, stem.x + 7, y + 12, x, y + 5, x, y));
+        blooms += buds && i % 3 !== 0 ? closedBud(x, y, 10) : gardenFlower(x, y, Math.min((width / count) * 0.19, 9), 'daisy');
+      }
+      return plant([{ curve: bend, ts, len: () => 12, spread: 48, pairs: buds }], shoots, 2.2) + blooming(blooms);
+    },
+  };
+}
+
+/** A hanging border in deeper swags, with either roses or a row of bells at different heights. */
+function gardenGarland(bells: boolean): Motif {
+  return {
+    ...garland,
+    h: 108,
+    draw: (width = garland.w) => {
+      const count = Math.max(1, Math.round(width / 176));
+      const each = width / count;
+      let stems = '';
+      let foliage = '';
+      let blooms = '';
+      for (let i = 0; i < count; i++) {
+        const left = i * each + 6;
+        const right = (i + 1) * each - 6;
+        const dip = bells ? 50 + (i % 2) * 10 : 74;
+        const part = swag(left, right, dip);
+        stems += part.stem;
+        foliage += part.leaves;
+        const mid = (left + right) / 2;
+        if (bells) {
+          for (const side of [-1, 0, 1]) {
+            const x = mid + side * each * 0.17;
+            const y = dip + (side ? 14 : 31);
+            stems += cubicPath(...c4(mid, dip, mid + side * each * 0.08, dip, x, dip + 3, x, y - 8));
+            blooms += gardenFlower(x, y, Math.min(9, each * 0.07), 'bell');
+          }
+        } else {
+          blooms += rose(mid, dip, Math.min(15, each * 0.13));
+          for (const side of [-1, 1]) {
+            const x = mid + side * each * 0.22;
+            stems += cubicPath(...c4(mid, dip, mid + side * each * 0.09, dip - 3, x, dip - 1, x, dip - 14));
+            blooms += closedBud(x, dip - 14, 11);
+          }
+        }
+      }
+      return el('path', { d: stems, 'stroke-width': 2.3 }) + el('path', { d: foliage, 'stroke-width': 1.45 }) + blooming(blooms);
+    },
+  };
+}
+
 /** Each drawing's variants, the drawing itself first: all of a kind grow from the same side and are drawn alike. */
 export const VARIANTS: Readonly<Record<DecorationKind, readonly Motif[]>> = {
   bough: [bough, boughBerries, boughFlowers],
   trail: [trail, trailBerries, trailFlowers],
   sprig: [sprig, sprigTall, sprigTwin],
   fern: [fern, fernUpright, fernPair],
-  meadow: [meadow, meadowOf('grass'), meadowOf('buds')],
-  vine: [vine, vineOf('flowers'), vineOf('straight')],
+  meadow: [meadow, meadowOf('grass'), meadowOf('buds'), flowerBed('daisies'), flowerBed('poppies'), flowerBed('bluebells')],
+  vine: [vine, vineOf('flowers'), vineOf('straight'), gardenVine(false), gardenVine(true)],
   bud: [bud, budPair, budClosed],
-  garland: [garland, garlandOf('flowers'), garlandOf('shallow')],
+  garland: [garland, garlandOf('flowers'), garlandOf('shallow'), gardenGarland(false), gardenGarland(true)],
   willow: [willow, willowShort, willowMiddle],
   laurel: [laurel, laurelBranch, laurelWide],
   tendril: [tendril, tendrilLong, tendrilBerries],

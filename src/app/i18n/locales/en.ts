@@ -723,7 +723,7 @@ export const en = {
   'print.showDecorations': 'Decorations',
   'print.showManualDecorations': 'Show placed decorations',
   'print.decoration.label': 'Decoration',
-  'print.decoration.hint': 'Decoration: drag to move, drag a corner to resize, right click for more',
+  'print.decoration.hint': 'Drag to move, Shift-click to add to the selection, or hold Alt to overlap.',
   'print.decoration.bough': 'Branch from the side',
   'print.decoration.trail': 'Trailing branch',
   'print.decoration.sprig': 'Sprig with berries',
@@ -950,7 +950,9 @@ export const en = {
   'print.help.decorations.add': 'Right-click an empty place on the page and pick a decoration; hovering over one shows it on the page first.',
   'print.help.decorations.drag':
     'Drag a decoration to move it, drag a corner to resize it, and drag the side handles to stretch the ones that can be stretched.',
-  'print.help.decorations.keys': 'Click a decoration to pick it: arrow keys move it (Shift further), Delete removes it, Esc lets go of it.',
+  'print.help.decorations.keys':
+    'Shift-click or Shift+Space to add a decoration to the selection. Arrow keys move the selection, Delete removes it, and Esc clears it.',
+  'print.help.decorations.overlap': 'Hold Alt while dragging or resizing to let decorations overlap.',
   'print.help.decorations.menu': 'Right-click a decoration to choose another drawing, mirror it, stand it on the border, or remove it.',
   'print.help.view.title': 'Zoom and view',
   'print.help.view.zoom': 'Scroll or double-click a place to zoom in; double-click again or press Esc to see the whole page.',

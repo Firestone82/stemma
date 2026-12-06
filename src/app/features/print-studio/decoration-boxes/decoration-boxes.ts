@@ -48,13 +48,14 @@ const MAX_SIZE = 0.8;
 /**
  * The ornaments of a page in the print studio, each in a box over the preview: dragged it moves (onto the border,
  * when it comes near the side it grows from), dragged by a corner it grows or shrinks, a right click opens its menu.
- * Selected with a click, the arrow keys move it and Delete removes it. The drawing on the page moves with the box
+ * Shift-click adds to the selection; the arrow keys move the selection and Delete removes it. The drawing on the page moves with the box
  * while it is dragged; when it is let go, the whole list of ornaments is handed on to be kept.
  */
 @Component({
   selector: 'stemma-decoration-boxes',
   templateUrl: './decoration-boxes.html',
   styleUrl: './decoration-boxes.scss',
+  host: { '(document:pointerdown)': 'onOutside($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DecorationBoxes {
@@ -89,9 +90,9 @@ export class DecorationBoxes {
 
   protected readonly corners: readonly Corner[] = ['nw', 'ne', 'sw', 'se'];
   /** The ornament picked with a click, by its place in the list. */
-  protected readonly selected = signal<number | null>(null);
+  protected readonly selected = signal<ReadonlySet<number>>(new Set());
   /** The ornament being dragged, where it is now. */
-  private readonly draft = signal<{ index: number; item: DecorationBox } | null>(null);
+  private readonly draft = signal<ReadonlyMap<number, DecorationBox> | null>(null);
   private drag: {
     id: number;
     index: number;
@@ -99,6 +100,7 @@ export class DecorationBoxes {
     x: number;
     y: number;
     start: DecorationBox;
+    group: ReadonlyMap<number, DecorationBox>;
     moved: boolean;
     /** What it lines up with: the other ornaments, the title and the names, the cards. */
     targets: SnapBox[];
@@ -120,7 +122,7 @@ export class DecorationBoxes {
 
   protected readonly boxes = computed(() => {
     const draft = this.draft();
-    return this.items().map((item, index) => (draft?.index === index ? draft.item : item));
+    return this.items().map((item, index) => draft?.get(index) ?? item);
   });
 
   /** The page's shorter side over its width and over its height: what an ornament's size is measured against. */
@@ -159,7 +161,9 @@ export class DecorationBoxes {
       this.draft.set(null);
       untracked(() => {
         const picked = this.selected();
-        if (picked !== null && picked >= items.length) this.selected.set(null);
+        if ([...picked].some((index) => index >= items.length)) {
+          this.selected.set(new Set([...picked].filter((index) => index < items.length)));
+        }
       });
     });
   }
@@ -223,9 +227,17 @@ export class DecorationBoxes {
     event.preventDefault();
     const item = this.boxes()[index];
     if (!item) return;
-    (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box')?.setPointerCapture(event.pointerId);
-    this.selected.set(index);
-    (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box')?.focus({ preventScroll: true });
+    const box = (event.currentTarget as HTMLElement).closest<HTMLElement>('.decoration-box');
+    box?.focus({ preventScroll: true });
+    if (what === 'move' && event.shiftKey) {
+      this.toggleSelected(index);
+      if (!this.selected().has(index)) return;
+    } else if (what !== 'move' || !this.selected().has(index)) {
+      this.selected.set(new Set([index]));
+    }
+    const group = this.selection(index);
+    const indices = new Set(group.keys());
+    box?.setPointerCapture(event.pointerId);
     this.drag = {
       id: event.pointerId,
       index,
@@ -233,9 +245,10 @@ export class DecorationBoxes {
       x: event.clientX,
       y: event.clientY,
       start: item,
+      group,
       moved: false,
-      targets: this.targets(index),
-      blockers: this.blockers(index),
+      targets: this.targets(indices),
+      blockers: this.blockers(indices),
     };
   }
 
@@ -250,6 +263,20 @@ export class DecorationBoxes {
     const rect = this.host.nativeElement.getBoundingClientRect();
     const dx = (event.clientX - d.x) / (rect.width || 1);
     const dy = (event.clientY - d.y) / (rect.height || 1);
+    if (d.group.size > 1) {
+      const proposed = this.translate(d.group, dx, dy);
+      const anchor = proposed.get(d.index)!;
+      const snapped = event.altKey ? null : snapBox(anchor, d.targets, this.snapOptions());
+      const moved = snapped ? this.translate(d.group, dx + snapped.x - anchor.x, dy + snapped.y - anchor.y) : proposed;
+      if (!event.altKey && this.covers(moved, d.blockers)) {
+        this.clearSnap();
+        return;
+      }
+      this.snapLines.set(snapped?.lines ?? []);
+      this.snapGaps.set(snapped?.gaps ?? []);
+      this.showDraft(moved);
+      return;
+    }
     const s = d.start;
     let item: DecorationBox;
     if (d.what === 'move') {
@@ -272,8 +299,8 @@ export class DecorationBoxes {
       }
       item = this.rooted({ ...s, ...at }, event.altKey);
       // Never over another ornament: pushed up against its side instead (one on the border along the border).
-      const off = this.clear(item, d.blockers);
-      if (!off) item = this.draft()?.item ?? s;
+      const off = event.altKey ? item : this.clear(item, d.blockers);
+      if (!off) item = this.draft()?.get(d.index) ?? s;
       else if (off !== item) {
         item = off;
         this.clearSnap();
@@ -296,7 +323,7 @@ export class DecorationBoxes {
         );
       }
       // Not over another ornament beside it: the side stops where that one starts.
-      for (const o of d.blockers) {
+      for (const o of event.altKey ? [] : d.blockers) {
         if (!(o.y < s.y + s.h && s.y < o.y + o.h)) continue;
         if (west && o.x + o.w <= s.x + 1e-6) edge = Math.max(edge, o.x + o.w);
         if (!west && o.x >= s.x + s.w - 1e-6) edge = Math.min(edge, o.x);
@@ -322,7 +349,7 @@ export class DecorationBoxes {
       };
       item = at(wanted);
       // Grown only as far as it goes without covering another ornament.
-      if (wanted > s.size && d.blockers.some((o) => overlap(item, o))) {
+      if (!event.altKey && wanted > s.size && d.blockers.some((o) => overlap(item, o))) {
         let lo = s.size;
         let hi = wanted;
         for (let k = 0; k < 20; k++) {
@@ -333,8 +360,7 @@ export class DecorationBoxes {
         item = at(lo);
       }
     }
-    this.draft.set({ index: d.index, item });
-    this.showAt(d.index, item);
+    this.showDraft(new Map([[d.index, item]]));
   }
 
   protected onUp(event: PointerEvent): void {
@@ -345,7 +371,13 @@ export class DecorationBoxes {
     this.dragging.set(false);
     this.clearSnap();
     const draft = this.draft();
-    if (d.moved && draft) this.keep(this.items().map((item, i) => (i === draft.index ? draft.item : item)));
+    if (!d.moved || !draft) return;
+    if (event.type === 'pointercancel') {
+      this.draft.set(null);
+      for (const [index, item] of d.group) this.showAt(index, item);
+      return;
+    }
+    this.keep(this.boxes());
   }
 
   private clearSnap(): void {
@@ -363,8 +395,49 @@ export class DecorationBoxes {
   }
 
   /** The other ornaments, which one being moved or resized never covers. */
-  private blockers(index: number): SnapBox[] {
-    return this.boxes().filter((_, i) => i !== index);
+  private blockers(indices: ReadonlySet<number>): SnapBox[] {
+    return this.boxes().filter((_, i) => !indices.has(i));
+  }
+
+  private showDraft(moved: ReadonlyMap<number, DecorationBox>): void {
+    this.draft.set(moved);
+    for (const [index, item] of moved) this.showAt(index, item);
+  }
+
+  private selection(index: number): ReadonlyMap<number, DecorationBox> {
+    const picked = this.selected();
+    const indices = picked.has(index) ? picked : new Set([index]);
+    return new Map(this.boxes().flatMap((item, i) => (indices.has(i) ? [[i, item] as const] : [])));
+  }
+
+  /** Move by one common delta, keeping the whole selection inside the border. */
+  private translate(items: ReadonlyMap<number, DecorationBox>, dx: number, dy: number): ReadonlyMap<number, DecorationBox> {
+    const border = this.border() ?? { x: 0, y: 0, w: 1, h: 1 };
+    const boxes = [...items.values()];
+    const x = Math.max(border.x - Math.min(...boxes.map((b) => b.x)), Math.min(dx, border.x + border.w - Math.max(...boxes.map((b) => b.x + b.w))));
+    const y = Math.max(border.y - Math.min(...boxes.map((b) => b.y)), Math.min(dy, border.y + border.h - Math.max(...boxes.map((b) => b.y + b.h))));
+    return new Map(
+      [...items].map(([index, item]) => {
+        const side = rootSide(item.kind, item.flip);
+        const along = side === 'top' || side === 'bottom' ? Math.abs(y) < 1e-8 : Math.abs(x) < 1e-8;
+        return [index, { ...item, x: item.x + x, y: item.y + y, rooted: !!item.rooted && along }];
+      }),
+    );
+  }
+
+  private covers(moved: ReadonlyMap<number, DecorationBox>, blockers: readonly SnapBox[]): boolean {
+    return [...moved.values()].some((item) => blockers.some((other) => overlap(item, other)));
+  }
+
+  private toggleSelected(index: number): void {
+    const picked = new Set(this.selected());
+    if (picked.has(index)) picked.delete(index);
+    else picked.add(index);
+    this.selected.set(picked);
+  }
+
+  protected onOutside(event: PointerEvent): void {
+    if (!this.drag && !this.host.nativeElement.contains(event.target as Node)) this.selected.set(new Set());
   }
 
   /**
@@ -380,8 +453,8 @@ export class DecorationBoxes {
   }
 
   /** What an ornament being moved lines up with: the other ornaments, the title and the names, the cards on the page. */
-  private targets(index: number): SnapBox[] {
-    const out: SnapBox[] = this.boxes().filter((_, i) => i !== index);
+  private targets(indices: ReadonlySet<number>): SnapBox[] {
+    const out = this.blockers(indices);
     out.push(...this.others());
     const page = this.host.nativeElement.getBoundingClientRect();
     if (page.width && page.height) {
@@ -397,25 +470,31 @@ export class DecorationBoxes {
   protected onContextMenu(event: MouseEvent, index: number): void {
     event.preventDefault();
     event.stopPropagation();
-    this.selected.set(index);
+    this.selected.set(new Set([index]));
     this.menu.emit({ index, x: event.clientX, y: event.clientY });
   }
 
-  /** The arrow keys move the ornament picked a little (with Shift, further); Delete removes it; Escape lets go of it. */
+  /** Arrow keys move the selected ornaments. Space with Shift also adds or removes a focused ornament. */
   protected onKey(event: KeyboardEvent, index: number): void {
-    const item = this.items()[index];
-    if (!item) return;
+    if (!this.items()[index] || this.drag) return;
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.shiftKey) this.toggleSelected(index);
+      else this.selected.set(new Set([index]));
+      return;
+    }
+    const group = this.selection(index);
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       event.stopPropagation();
-      this.selected.set(null);
-      this.keep(this.items().filter((_, i) => i !== index));
+      this.selected.set(new Set());
+      this.keep(this.boxes().filter((_, i) => !group.has(i)));
       return;
     }
-    if (event.key === 'Escape' && this.selected() !== null) {
-      // A menu open over the page (the ornament's own, say) is closed by this Escape too.
+    if (event.key === 'Escape' && this.selected().size) {
       if (!document.querySelector('stemma-context-menu')) event.stopPropagation();
-      this.selected.set(null);
+      this.selected.set(new Set());
       return;
     }
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
@@ -423,16 +502,10 @@ export class DecorationBoxes {
     event.preventDefault();
     event.stopPropagation();
     const by = event.shiftKey ? 0.01 : 0.002;
-    // A nudge along the border keeps it on the border; one away from it lets it stand free.
-    const moved = { ...item, x: item.x + step[0] * by, y: item.y + step[1] * by };
-    const side = rootSide(item.kind, item.flip);
-    const along = side === 'bottom' || side === 'top' ? step[1] === 0 : side ? step[0] === 0 : true;
-    const next = item.rooted && along ? this.rooted(moved, false) : { ...moved, rooted: false };
-    // Not onto another ornament.
-    if (this.blockers(index).some((o) => overlap(next, o))) return;
-    this.showAt(index, next);
-    this.draft.set({ index, item: next });
-    this.keep(this.items().map((it, i) => (i === index ? next : it)));
+    const moved = this.translate(group, step[0] * by, step[1] * by);
+    if (!event.altKey && this.covers(moved, this.blockers(new Set(group.keys())))) return;
+    this.showDraft(moved);
+    this.keep(this.boxes());
   }
 
   private keep(list: readonly DecorationBox[]): void {

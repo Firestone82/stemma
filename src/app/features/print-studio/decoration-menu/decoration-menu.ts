@@ -48,6 +48,7 @@ const NEW_ROOT_SNAP = 0.08;
   styles: `
     .menu-row {
       display: flex;
+      flex-wrap: wrap;
       gap: 2px;
     }
     .menu-row > .menu-item:first-child,
@@ -60,7 +61,7 @@ const NEW_ROOT_SNAP = 0.08;
     .menu-row > .variant {
       flex: none;
       justify-content: center;
-      width: 34px;
+      width: 27px;
       padding: 0;
       color: var(--ink-2);
       font-size: var(--text-sm);

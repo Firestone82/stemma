@@ -20,7 +20,13 @@ const SECTIONS: readonly Section[] = [
   { title: 'print.help.boxes.title', points: ['print.help.boxes.drag', 'print.help.boxes.keys', 'print.help.boxes.apply'] },
   {
     title: 'print.help.decorations.title',
-    points: ['print.help.decorations.add', 'print.help.decorations.drag', 'print.help.decorations.keys', 'print.help.decorations.menu'],
+    points: [
+      'print.help.decorations.add',
+      'print.help.decorations.drag',
+      'print.help.decorations.keys',
+      'print.help.decorations.overlap',
+      'print.help.decorations.menu',
+    ],
   },
   { title: 'print.help.view.title', points: ['print.help.view.zoom', 'print.help.view.pan'] },
 ];

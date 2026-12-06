@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { surnameKey, unitingOf } from '../../core/model/names';
-import { Keep, Painted, familyBackgrounds, paintBackgrounds, squareOff } from './family-patches';
+import { Painted, familyBackgrounds, paintBackgrounds } from './family-patches';
 import { FONT_SANS } from '../../core/card/card-design';
 import { LayoutCard, LayoutResult } from '../../core/layout/types';
 import { TextMeasurer } from '../../core/services/text-measure';
@@ -786,11 +786,7 @@ export class TreeChart {
     e.preventDefault();
   }
 
-  /**
-   * Behind the cards of each family (ViewSettings.familyBackgrounds): boxes round the cards of the family that
-   * stand together, filled out unit by unit (see familyBackgrounds), as rectangles that never overlap (see
-   * paintBackgrounds): plain shapes, so a zoom only scales them.
-   */
+  /** Tightly padded rectangles behind family cards, calculated once after the chart's layout settles. */
   protected readonly clusters = computed(() => {
     if (!this.model.view().familyBackgrounds) return { painted: [], stripes: [] };
     // Hidden until worked out for the new layout: kept as they were meanwhile, not worked out for the old one again.
@@ -828,35 +824,10 @@ export class TreeChart {
       const into = marriedIn(a, b);
       if (into) add(into, this.tinctureOf(into === a ? b : a));
     }
-    // A child and its parents: one patch of their family, however far apart they stand.
-    const at = new Map<string, number[]>();
-    layout.cards.forEach((c, i) => at.set(c.personId, [...(at.get(c.personId) ?? []), i]));
-    const links: [number, number][] = [];
-    for (const l of layout.lines)
-      for (const parent of index.family(l.familyId)?.partners ?? [])
-        for (const a of at.get(l.childId) ?? []) for (const b of at.get(parent) ?? []) links.push([a, b]);
-    // Squared off where a gap in a family's background is small and empty: the cards, and every line, stay
-    // clear of the families they are not in.
-    const keep: Keep[] = [
-      ...layout.cards.map((c) => ({ box: c, tinctures: [...(of.get(c.personId) ?? [])] })),
-      ...layout.placeholders.map((h) => ({ box: h, tinctures: [] })),
-      ...layout.lines.flatMap((l) => {
-        const tinctures = [l.childId, ...(index.family(l.familyId)?.partners ?? [])].flatMap((id) => [...(of.get(id) ?? [])]);
-        return l.points.slice(1).map((b, i) => ({ box: lineBox(l.points[i], b), tinctures }));
-      }),
-      ...layout.unions.flatMap((u) => {
-        const tinctures = (index.family(u.familyId)?.partners ?? []).flatMap((id) => [...(of.get(id) ?? [])]);
-        return u.line.slice(1).map((b, i) => ({ box: lineBox(u.line[i], b), tinctures }));
-      }),
-    ];
-    const o = this.model.options();
     const tinctures = layout.cards.map((c) => [...(of.get(c.personId) ?? [])]);
-    // Most edits (a name, a date) leave every box and colour as it was: the backgrounds then stay as they were.
-    const key = clusterKey(layout.cards, tinctures, links, keep, o.cardWidth);
-    const painted =
-      key === this.clusterMemo?.key
-        ? this.clusterMemo.painted
-        : squareOff(paintBackgrounds(familyBackgrounds(layout.cards, tinctures, CLUSTER_PAD, links)), keep, o.cardWidth, CLUSTER_PAD * 5);
+    // Name and date edits often leave all the painted geometry unchanged.
+    const key = clusterKey(layout.cards, tinctures);
+    const painted = key === this.clusterMemo?.key ? this.clusterMemo.painted : paintBackgrounds(familyBackgrounds(layout.cards, tinctures, CLUSTER_PAD));
     const pairs = new Map<string, { id: string; a: string; b: string }>();
     for (const p of painted) if (p.with) pairs.set(`${p.tincture}-${p.with}`, { id: `stemma-stripes-${p.tincture}-${p.with}`, a: p.tincture, b: p.with });
     const shown = { painted, stripes: [...pairs.values()] };
@@ -907,28 +878,9 @@ function setTransform(el: HTMLElement | SVGElement, transform: string, moving: b
 const HOLD_MS = 3_600_000;
 
 /** Everything the family backgrounds are worked out from, as one string: the same string, the same backgrounds. */
-function clusterKey(
-  cards: readonly { x: number; y: number; w: number; h: number }[],
-  tinctures: readonly string[][],
-  links: readonly [number, number][],
-  keep: readonly Keep[],
-  cardWidth: number,
-): string {
-  const box = (b: { x: number; y: number; w: number; h: number }) => `${b.x},${b.y},${b.w},${b.h}`;
-  return [
-    cardWidth,
-    cards.map((c, i) => `${box(c)}:${tinctures[i].join('+')}`).join(';'),
-    links.join(';'),
-    keep.map((k) => `${box(k.box)}:${k.tinctures.join('+')}`).join(';'),
-  ].join('|');
-}
-
-/** The box a straight stretch of a line takes, a hair thick. */
-function lineBox(a: { x: number; y: number }, b: { x: number; y: number }) {
-  const x = Math.min(a.x, b.x) - 1;
-  const y = Math.min(a.y, b.y) - 1;
-  return { x, y, w: Math.abs(a.x - b.x) + 2, h: Math.abs(a.y - b.y) + 2 };
+function clusterKey(cards: readonly { x: number; y: number; w: number; h: number }[], tinctures: readonly string[][]): string {
+  return cards.map((c, i) => `${c.x},${c.y},${c.w},${c.h}:${tinctures[i].join('+')}`).join(';');
 }
 
 /** How far a family's background reaches round each of its cards: about half the room between cards standing together. */
-const CLUSTER_PAD = 10;
+const CLUSTER_PAD = 8;
