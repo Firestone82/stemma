@@ -391,6 +391,8 @@
     <xs:attribute name="added" type="xs:string"/>
     <!-- 1.9: people whose partners stand on the other side of them: "I11 I40", their ids. -->
     <xs:attribute name="flipped" type="xs:string"/>
+    <!-- 1.9: brothers and sisters arranged by hand, by their parents' family: "F3:column F7:row". -->
+    <xs:attribute name="siblingPlans" type="xs:string"/>
     <xs:attribute name="ancestors" type="t:Reach" default="all"/>
     <xs:attribute name="descendants" type="t:Reach" default="all"/>
     <xs:attribute name="branches" type="t:Reach" default="all"/>

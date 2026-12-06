@@ -884,6 +884,9 @@ export const en = {
   'print.menu.namesFree': 'Let cards stand over the names',
   'print.menu.hide': 'Leave out of this print',
   'print.menu.flip': 'Swap partner sides',
+  'print.menu.stackSiblings': 'Stack brothers and sisters',
+  'print.menu.rowSiblings': 'Brothers and sisters side by side',
+  'print.menu.autoSiblings': 'Let the page arrange brothers and sisters',
   'print.menu.add': 'Add to this print',
   'print.menu.addParents': 'Parents',
   'print.menu.addSiblings': 'Brothers and sisters, with parents',
@@ -998,6 +1001,7 @@ export const en = {
   'print.sp.moved': 'Cards moved',
   'print.sp.added': 'People added',
   'print.sp.flipped': 'Couples swapped',
+  'print.sp.siblingPlans': 'Brothers and sisters arranged by hand',
   'print.sp.omitted': 'People left out',
   'print.settingsPage': 'Settings on a second page',
   'print.settingsPageHint':

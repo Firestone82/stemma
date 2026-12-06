@@ -25,7 +25,7 @@ import { Steps, finish } from '../layout/steps';
 import { RELATION_DASH, roundedPath, sharedPaths } from '../layout/lines';
 import { spreadGaps } from '../layout/gaps';
 import { applyBends, applyEnds, applyMoves, holderKey } from '../layout/moves';
-import { LAYOUT, LayoutCard, LayoutOptions, LayoutResult, Pt, TIGHT_LAYOUT } from '../layout/types';
+import { LAYOUT, LayoutCard, LayoutOptions, LayoutResult, PlanChoice, Pt, TIGHT_LAYOUT } from '../layout/types';
 import { unionMark } from '../layout/union-marks';
 import { diedAtBirth } from '../model/completeness';
 import { dateYear } from '../model/dates';
@@ -42,6 +42,8 @@ import {
   LETTERING_CM,
   LINE_HEIGHT,
   PrintSettings,
+  SIBLING_PLANS,
+  SiblingPlan,
   TreeDocument,
   anchorShares,
   effectivePrint,
@@ -149,6 +151,12 @@ export interface PosterResult {
    * children share is drawn once; this is for finding everyone who hangs on a stretch that is clicked.
    */
   lines: { key: string; familyId: string; childId: string; points: { x: number; y: number }[] }[];
+  /**
+   * How the brothers and sisters of each family stand on the page, by the family's id: side by side in a row, or
+   * one over the other (in one column or several). Only families with two or more children off the direct line,
+   * the ones that can be arranged by hand (PrintSettings.siblingPlans).
+   */
+  siblings: Record<string, SiblingPlan>;
   /** All text on the page, for embedding font subsets. */
   text: string;
   /**
@@ -481,7 +489,9 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
     const auto = autoLetters(short, names);
     return { u: (titleLetters ?? auto.title) / LETTERING.title, lu: (legendLetters ?? auto.legend) / LETTERING.legend };
   };
-  const given = { work: settings.tight ? 2 : 1, fill: settings.fill };
+  // Brothers and sisters arranged by hand (PrintSettings.siblingPlans) stay so, whatever would fit the page better.
+  const plans = Object.entries(settings.siblingPlans ?? {}).filter(([, plan]) => SIBLING_PLANS.includes(plan));
+  const given = { work: settings.tight ? 2 : 1, fill: settings.fill, plans: plans.length ? new Map<string, PlanChoice>(plans) : undefined };
   const paper = paperSize(settings.paper);
 
   /**
@@ -1029,12 +1039,36 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
     cardUnits: { w: design.width, h: design.height },
     gaps: { partner: options.partnerGap, sibling: options.siblingGap, family: options.familyGap, stack: options.stackGap },
     lines: layout.lines.map((l) => ({ key: l.key, familyId: l.familyId, childId: l.childId, points: l.points.map((p) => ({ x: p.x, y: p.y })) })),
+    siblings: siblingArrangements(fitted.layout),
     namesIn: (at, style = {}) =>
       namesMarkup(ctx, { x: at.x * W, y: at.y * H, w: at.w * W, h: at.h * H }, undefined, {
         align: style.align,
         letters: letters(style.cm),
       }),
   };
+}
+
+/**
+ * How each family's children off the direct line stand, as the layout put them (before any card was moved by
+ * hand): in a row when every one of them comes in at the same height, otherwise one over the other.
+ */
+export function siblingArrangements(layout: LayoutResult): Record<string, SiblingPlan> {
+  const byKey = new Map(layout.cards.map((c) => [c.key, c]));
+  const tops = new Map<string, Set<string>>();
+  const kids = new Map<string, number>();
+  for (const l of layout.lines) {
+    if (l.trunk) continue;
+    // A child who stands elsewhere too has a stand-in here (keyed by the family).
+    const card = byKey.get(`${l.childId}~${l.familyId}`) ?? byKey.get(l.childId);
+    if (!card) continue;
+    kids.set(l.familyId, (kids.get(l.familyId) ?? 0) + 1);
+    const at = tops.get(l.familyId) ?? new Set<string>();
+    at.add(String(Math.round(card.y)));
+    tops.set(l.familyId, at);
+  }
+  const out: Record<string, SiblingPlan> = {};
+  for (const [familyId, count] of kids) if (count >= 2) out[familyId] = tops.get(familyId)!.size === 1 ? 'row' : 'column';
+  return out;
 }
 
 /** Printed chart bounds, including strokes and rounded corners, in page coordinates. */

@@ -35,6 +35,17 @@ describe('the printed page', () => {
     expect(p.text).toContain('Simon');
   });
 
+  it('stands brothers and sisters one over the other, or side by side, where asked by hand', () => {
+    const doc = sampleDocument();
+    const page = { paper: 'A3', orientation: 'landscape' } as const;
+    const plain = render(doc, page);
+    // Harold and Margaret (F1) side by side, Luca and Giulia (F8) too; Claire and Daniel (F5) one over the other.
+    expect(plain.siblings).toMatchObject({ F1: 'row', F8: 'row', F5: 'column' });
+    const stacked = render(doc, { ...page, siblingPlans: { F1: 'column', F8: 'column', F5: 'row' } });
+    expect(stacked.siblings).toMatchObject({ F1: 'column', F8: 'column', F5: 'row' });
+    expect(cardsIn(stacked.svg).sort()).toEqual(cardsIn(plain.svg).sort());
+  });
+
   it('has only lines between the cards: no branches, leaves or picture behind the tree', () => {
     const p = render(sampleDocument());
     expect(p.svg).not.toMatch(/<image|leaf|branch|canopy/);

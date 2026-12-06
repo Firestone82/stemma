@@ -255,6 +255,10 @@ export interface LineEnd {
   at: number;
 }
 
+/** How a family's children stand on a print when arranged by hand (PrintSettings.siblingPlans). */
+export type SiblingPlan = 'row' | 'column';
+export const SIBLING_PLANS: readonly SiblingPlan[] = ['row', 'column'];
+
 export interface PrintSettings extends CardSettings {
   /** 'A4', 'A3', 'A2', 'A1', 'A0', 'letter', 'tabloid', or 'fit' for a page the size of the tree. */
   paper: string;
@@ -410,6 +414,12 @@ export interface PrintSettings extends CardSettings {
   families?: readonly string[];
   /** People whose partners stand on the other side of them, by id (see LayoutOptions.flipped); asked from a card's menu. */
   flipped?: readonly string[];
+  /**
+   * Brothers and sisters arranged by hand, by their parents' family id, from a card's menu: one over the other in a
+   * column ('column') or side by side in a row ('row'), whatever suits the page better (see Shape.plans). As the
+   * page arranges them when not set.
+   */
+  siblingPlans?: Readonly<Record<string, SiblingPlan>>;
   /** How each couple stands, as a word at their marker: "married", "divorced". */
   unionText: boolean;
   /**

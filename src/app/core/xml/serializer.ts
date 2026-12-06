@@ -272,6 +272,14 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['omitted', p.omitted?.length ? p.omitted.join(' ') : undefined],
     ['families', p.families?.length ? p.families.join('|') : undefined],
     ['flipped', p.flipped?.length ? p.flipped.join(' ') : undefined],
+    [
+      'siblingPlans',
+      p.siblingPlans && Object.keys(p.siblingPlans).length
+        ? Object.entries(p.siblingPlans)
+            .map(([familyId, plan]) => `${familyId}:${plan}`)
+            .join(' ')
+        : undefined,
+    ],
     ['tiles', p.tiles || undefined],
     ['tilesBorderless', p.tilesBorderless ? 'true' : undefined],
     ['titleSize', p.titleSize ? String(Math.round(p.titleSize * 100) / 100) : undefined],

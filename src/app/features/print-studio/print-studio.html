@@ -105,6 +105,20 @@
       @if (model.hasPartnerShown(m.id)) {
         <button type="button" class="menu-item" role="menuitem" (click)="flip()"><stemma-icon name="swap" />{{ t('print.menu.flip') }}</button>
       }
+      @if (menuSiblings(); as sib) {
+        @if (sib.now === 'row') {
+          <button type="button" class="menu-item" role="menuitem" (click)="arrangeSiblings('column')">
+            <stemma-icon name="sibling" />{{ t('print.menu.stackSiblings') }}
+          </button>
+        } @else if (sib.byHand !== 'row') {
+          <button type="button" class="menu-item" role="menuitem" (click)="arrangeSiblings('row')">
+            <stemma-icon name="sibling" />{{ t('print.menu.rowSiblings') }}
+          </button>
+        }
+        @if (sib.byHand) {
+          <button type="button" class="menu-item" role="menuitem" (click)="arrangeSiblings(undefined)">{{ t('print.menu.autoSiblings') }}</button>
+        }
+      }
       @if (menuMoved()) {
         <button type="button" class="menu-item" role="menuitem" (click)="unmove()">{{ t('print.menu.unmove') }}</button>
       }

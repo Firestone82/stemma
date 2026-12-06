@@ -11,6 +11,7 @@ import { NamesOptions } from './names-options/names-options';
 import { OutputActions } from './output-actions/output-actions';
 import { PaperOptions } from './paper-options/paper-options';
 import { Addable } from '../../core/poster/scope';
+import { SiblingPlan } from '../../core/model/types';
 import { MessageKey } from '../../i18n/locales';
 import { PrintModel } from './print-model';
 import { BoxesPlaced, CardMenuAsk, LineMenuAsk, PrintPreview, placedSettings } from './print-preview/print-preview';
@@ -241,6 +242,18 @@ export class PrintStudio {
     const m = this.menu();
     this.menu.set(null);
     if (m) this.model.flip(m.id);
+  }
+
+  /** The brothers and sisters the menu's card stands among, when they can be stood in a row or a column. */
+  protected readonly menuSiblings = computed(() => {
+    const m = this.menu();
+    return m && !isHolderKey(m.id) ? this.model.siblingsOf(m.id) : undefined;
+  });
+
+  protected arrangeSiblings(plan: SiblingPlan | undefined): void {
+    const sib = this.menuSiblings();
+    this.menu.set(null);
+    if (sib) this.model.arrangeSiblings(sib.familyId, plan);
   }
 
   /** Whether the menu is that of a question-mark card (parents nobody has entered): it can only be moved, or put back. */

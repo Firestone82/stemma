@@ -16,6 +16,7 @@ import {
   effectivePrint,
   printDefaults,
   PrintSettings,
+  SiblingPlan,
 } from '../../core/model/types';
 import { CARD_WIDTH } from '../../core/card/card-design';
 import { PAPERS, PX_PER_MM } from '../../core/poster/paper';
@@ -64,6 +65,7 @@ const RELAYOUT = new Set<keyof PrintSettings>([
   'lineGap',
   'layoutChoice',
   'flipped',
+  'siblingPlans',
 ]);
 
 export type PrintOutput = 'print' | 'pdf' | 'png' | 'svg' | 'word';
@@ -539,6 +541,26 @@ export class PrintModel {
     this.set({ flipped: next.length ? next : undefined }, `print flip ${++this.stepCount}`);
   }
 
+  /**
+   * The brothers and sisters someone stands among on the page, when there are two or more of them off the direct
+   * line: their parents' family, how they stand now (in a row or one over the other) and how they were set by hand.
+   */
+  siblingsOf(personId: string): { familyId: string; now: SiblingPlan; byHand?: SiblingPlan } | undefined {
+    const poster = this.poster();
+    if (!poster) return undefined;
+    const familyId = poster.lines.find((l) => l.childId === personId && poster.siblings[l.familyId])?.familyId;
+    if (!familyId) return undefined;
+    return { familyId, now: poster.siblings[familyId], byHand: this.settings().siblingPlans?.[familyId] };
+  }
+
+  /** A family's children stood in a row or a column by hand, or (undefined) as the page arranges them; as one step, kept with the tree. */
+  arrangeSiblings(familyId: string, plan: SiblingPlan | undefined): void {
+    const plans: Record<string, SiblingPlan> = { ...(this.settings().siblingPlans ?? {}) };
+    if (plan) plans[familyId] = plan;
+    else delete plans[familyId];
+    this.set({ siblingPlans: Object.keys(plans).length ? plans : undefined }, `print siblings ${++this.stepCount}`);
+  }
+
   /** Every family of the tree, for choosing which a print of the whole family is of. */
   readonly familyChoices = computed(() => familyChoices(this.store.doc(), this.store.index()));
 
@@ -940,6 +962,7 @@ export class PrintModel {
             row('print.sp.gaps', String(Object.keys(s.gaps ?? {}).length)),
             row('print.sp.added', String(s.added?.length ?? 0)),
             row('print.sp.flipped', String(s.flipped?.length ?? 0)),
+            row('print.sp.siblingPlans', String(Object.keys(s.siblingPlans ?? {}).length)),
             row('print.sp.omitted', String(this.ui.printOmitted().length)),
           ],
         },
