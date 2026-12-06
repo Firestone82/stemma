@@ -46,6 +46,7 @@ export const ICONS: Record<string, string> = {
   check: 'm5 12.5 4.5 4.5L19 7.5',
   target: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3M12 18v3M3 12h3M18 12h3',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.6 9.4a2.5 2.5 0 0 1 4.86.84c0 1.66-2.46 2.26-2.46 3.76M12 17h.01',
   warning: 'M12 4 21 20H3L12 4ZM12 10v4.5M12 17.5h.01',
   home: 'M4 11 12 4l8 7M6.5 9.5V20h11V9.5',
   upload: 'M12 15V4M7 9l5-5 5 5M5 20h14',

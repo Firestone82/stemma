@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
 import { UiState } from '../../state/ui-state';
 import { AboutFormat } from './about-format/about-format';
+import { PrintHelp } from './print-help/print-help';
 import { ConfirmDelete } from './confirm-delete/confirm-delete';
 import { ConfirmNew } from './confirm-new/confirm-new';
 import { FamilyExport } from './family-export/family-export';
@@ -28,6 +29,7 @@ import { UnsavedChanges } from './unsaved-changes/unsaved-changes';
     NewerVersion,
     XmlExport,
     AboutFormat,
+    PrintHelp,
     UnsavedChanges,
     DriveSetup,
     DriveOpen,
@@ -43,7 +45,7 @@ export class Dialogs {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly request = this.ui.dialog;
-  protected readonly wide = computed(() => ['xml', 'about', 'drive-setup', 'part-merge', 'part-export'].includes(this.request()?.kind ?? ''));
+  protected readonly wide = computed(() => ['xml', 'about', 'print-help', 'drive-setup', 'part-merge', 'part-export'].includes(this.request()?.kind ?? ''));
 
   constructor() {
     effect(() => {
