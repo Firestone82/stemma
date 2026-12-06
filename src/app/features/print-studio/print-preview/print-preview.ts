@@ -4,6 +4,7 @@ import { Anchor, DecorationInk, DecorationPlace, LegendBox, LineEnd, PrintSettin
 import { NamesStyle, PosterResult } from '../../../core/poster/poster';
 import { CardGap, GAP_WIDEST, gapAt, gapBetween, gapKey } from '../../../core/layout/gaps';
 import { roundedPath } from '../../../core/layout/lines';
+import { CardGapGuide, CardGuide, SnapCard, SnapStretch, snapCard, stretchesOf } from './card-snap';
 import { addBend, endAt, endPoint, removeBend } from '../../../core/layout/moves';
 import { I18n } from '../../../i18n/i18n';
 import { Icon } from '../../../shared/icon/icon';
@@ -29,7 +30,8 @@ import { DecorationBox, DecorationBoxes } from '../decoration-boxes/decoration-b
   host: { role: 'region', '[attr.aria-label]': "t('print.preview')", '(document:keydown)': 'onKey($event)' },
 })
 export class PrintPreview {
-  protected readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   /** The page as SVG markup, or null while it is being prepared. */
   readonly svg = input<string | null>(null);
@@ -235,7 +237,11 @@ export class PrintPreview {
     from: DOMPoint;
     at: { x: number; y: number };
     w: number;
-    others: { id: string; x: number; y: number; w: number }[];
+    h: number;
+    /** The cards that stay, for it to line up with. */
+    others: SnapCard[];
+    /** The stretches of the lines that stay where they are (none that leads to or from a card that goes). */
+    stretches: SnapStretch[];
     guides: SVGGElement | null;
     dx: number;
     dy: number;
@@ -334,6 +340,18 @@ export class PrintPreview {
   protected readonly gapMm = computed(() => Math.max(1, Math.round(this.gapBy() * this.unitMm())));
   /** How much wider the picked gap was when the page shown was drawn: the band is drawn out or in from there until the next page comes. */
   private readonly gapDrawnBy = signal(0);
+  /** How wide the picked gap is on paper now (as far as it is dragged), in millimetres; null on a page that is not paper. */
+  protected readonly gapSizeMm = computed(() => {
+    const g = this.gap();
+    const unitMm = this.unitMm();
+    if (!g || !unitMm) return null;
+    return Math.max(0, g.to - g.from + this.gapBy() - this.gapDrawnBy()) * unitMm;
+  });
+  /** The picked gap's width, written out for the bar and the page. */
+  protected readonly gapSizeText = computed(() => {
+    const mm = this.gapSizeMm();
+    return mm === null ? '' : this.t('print.gap.size', { mm: mmText(mm, this.i18n.locale().intl) });
+  });
   /** How much one press of + or − widens or narrows a gap, in the layout's units. */
   protected readonly gapStep = 10;
 
@@ -421,6 +439,27 @@ export class PrintPreview {
     const [x, y, w, h] = g.axis === 'x' ? [g.from, g.lo, span, g.hi - g.lo] : [g.lo, g.from, g.hi - g.lo, span];
     for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx: 3 })) band.setAttribute(k, String(v));
     mark.appendChild(band);
+    // Its width written beside it, a few pixels big however far the page is zoomed.
+    const size = this.gapSizeText();
+    const ctm = group.getScreenCTM();
+    if (size && ctm) {
+      const px = 1 / Math.hypot(ctm.a, ctm.b);
+      const text = document.createElementNS(ns, 'text');
+      text.setAttribute('class', 'gap-size');
+      text.setAttribute('font-size', String(12 * px));
+      text.setAttribute('stroke-width', String(3 * px));
+      if (g.axis === 'x') {
+        text.setAttribute('x', String(x + w / 2));
+        text.setAttribute('y', String(y - 5 * px));
+        text.setAttribute('text-anchor', 'middle');
+      } else {
+        text.setAttribute('x', String(x + w + 6 * px));
+        text.setAttribute('y', String(y + h / 2));
+        text.setAttribute('dominant-baseline', 'middle');
+      }
+      text.textContent = size;
+      mark.appendChild(text);
+    }
     group.appendChild(mark);
   }
 
@@ -497,6 +536,15 @@ export class PrintPreview {
     const all = [...parent.querySelectorAll<SVGGElement>(':scope > g[data-person]')];
     const going = new Set([card, ...all.filter((g) => g.dataset['ghost'] !== '1' && personIds.includes(g.dataset['person'] ?? ''))]);
     const fallback = this.cardUnits()?.w ?? 188;
+    const fallbackH = this.cardUnits()?.h ?? 66;
+    const boxOf = (g: SVGGElement): SnapCard => ({ id: g.dataset['person'] ?? '', ...placeOf(g), w: widthOf(g, fallback), h: heightOf(g, fallbackH) });
+    // A line that leads to or from a card that goes moves with it: only the others are lined up with. A line from
+    // a couple's marker starts in the gap beside the partners' cards, so a little room round the cards counts.
+    const goingBoxes = [...going].map(boxOf);
+    const room = fallbackH * 0.6;
+    const touches = (q: { x: number; y: number }) =>
+      goingBoxes.some((b) => q.x >= b.x - room && q.x <= b.x + b.w + room && q.y >= b.y - room && q.y <= b.y + b.h + room);
+    const staying = this.lines().filter((l) => !touches(l.points[0]) && !touches(l.points[l.points.length - 1]));
     event.preventDefault();
     this.cardDrag = {
       id: event.pointerId,
@@ -506,7 +554,9 @@ export class PrintPreview {
       from: new DOMPoint(event.clientX, event.clientY).matrixTransform(inverse),
       at: placeOf(card),
       w: widthOf(card, fallback),
-      others: all.filter((g) => !going.has(g)).map((g) => ({ id: g.dataset['person'] ?? '', ...placeOf(g), w: widthOf(g, fallback) })),
+      h: heightOf(card, fallbackH),
+      others: all.filter((g) => !going.has(g)).map(boxOf),
+      stretches: stretchesOf(staying.map((l) => l.points)),
       guides: null,
       dx: 0,
       dy: 0,
@@ -803,79 +853,70 @@ export class PrintPreview {
     c.guides?.remove();
     c.guides = null;
     const free = event.altKey;
-    const x = c.at.x + dx;
-    const y = c.at.y + dy;
-    const reach = size.h * 0.14;
-    type Other = (typeof c.others)[number];
-    const nearest = (of: (o: Other) => number, to: number, far: (o: Other) => number, here: number) =>
-      c.others
-        .filter((o) => Math.abs(of(o) - to) < reach)
-        .sort((a, b) => Math.abs(of(a) - to) - Math.abs(of(b) - to) || Math.abs(far(a) - here) - Math.abs(far(b) - here))[0];
-    let column: Other | undefined = nearest(
-      (o) => o.x,
-      x,
-      (o) => o.y,
-      y,
-    );
-    const row = nearest(
-      (o) => o.y,
-      y,
-      (o) => o.x,
-      x,
-    );
-    // Where it would stand in line with its row.
-    const ny = row ? row.y : y;
-    // Next to a card in its row: the gap the layout keeps between the two, whichever side it is on.
+    // Pulled from a few pixels away on the screen, however far in or out the page is zoomed.
+    const ctm = parent.getScreenCTM();
+    const perPixel = ctm ? 1 / Math.hypot(ctm.a, ctm.b) : 1;
     const gapFor = this.gapFor();
-    let gap: { x: number; from: number; to: number } | undefined;
-    if (gapFor) {
-      let best = size.h * 0.3;
-      for (const o of c.others) {
-        if (Math.abs(o.y - ny) > 0.5) continue;
-        const want = gapFor(c.el.dataset['person'] ?? '', o.id);
-        for (const to of [o.x + o.w + want, o.x - want - c.w]) {
-          const off = Math.abs(to - x);
-          if (off < best) {
-            best = off;
-            gap = { x: to, from: to > o.x ? o.x + o.w : to + c.w, to: to > o.x ? to : o.x };
-          }
-        }
-      }
-    }
-    // The nearer of the two pulls: a card under another, or the gap beside one.
-    if (gap && (!column || Math.abs(gap.x - x) <= Math.abs(column.x - x))) column = undefined;
-    else gap = undefined;
+    const personId = c.el.dataset['person'] ?? '';
+    const snapped = snapCard({ x: c.at.x + dx, y: c.at.y + dy, w: c.w, h: c.h }, c.others, {
+      reach: Math.max(10 * perPixel, size.h * 0.14),
+      gapFor: gapFor && !isHolderKey(personId) ? (other) => (isHolderKey(other) ? undefined : gapFor(personId, other)) : undefined,
+      lines: c.stretches,
+    });
     if (!free) {
-      if (row) dy = row.y - c.at.y;
-      if (column) dx = column.x - c.at.x;
-      if (gap) dx = gap.x - c.at.x;
+      dx = snapped.x - c.at.x;
+      dy = snapped.y - c.at.y;
     }
-    if (column || row || gap) {
-      const g = document.createElementNS(SVG_NS, 'g');
-      g.setAttribute('class', 'move-guides');
-      const line = (x1: number, y1: number, x2: number, y2: number) => {
-        const l = document.createElementNS(SVG_NS, 'line');
-        for (const [k, v] of Object.entries({ x1, y1, x2, y2 })) l.setAttribute(k, String(v));
-        g.appendChild(l);
-      };
-      // Where the card would be pulled to: the guides show that, whether it goes there (no Alt) or not.
-      const gx = column ? column.x : gap ? gap.x : c.at.x + dx;
-      // Down the middle of the two cards in a column, across the middle of the two in a row.
-      if (column) line(gx + c.w / 2, Math.min(ny, column.y) - size.h * 0.3, gx + c.w / 2, Math.max(ny, column.y) + size.h * 1.3);
-      if (row && !gap) line(Math.min(gx, row.x) - size.h * 0.3, ny + size.h / 2, Math.max(gx + c.w, row.x + row.w) + size.h * 0.3, ny + size.h / 2);
-      // The gap, measured: a line across it with a tick at either end.
-      if (gap) {
-        const t = size.h * 0.12;
-        line(gap.from, ny + size.h / 2, gap.to, ny + size.h / 2);
-        line(gap.from, ny + size.h / 2 - t, gap.from, ny + size.h / 2 + t);
-        line(gap.to, ny + size.h / 2 - t, gap.to, ny + size.h / 2 + t);
-      }
-      parent.appendChild(g);
-      c.guides = g;
+    if (snapped.lines.length || snapped.gaps.length) {
+      c.guides = this.drawMoveGuides(parent, snapped.lines, snapped.gaps, perPixel);
     }
     c.dx = dx;
     c.dy = dy;
     for (const { el, at } of c.els) el.setAttribute('transform', `translate(${at.x + dx},${at.y + dy})`);
+  }
+
+  /**
+   * The guides of a card being moved, drawn among the cards: dashed lines where it is in line with another (or with
+   * a line), and each gap it keeps measured, with a tick at either end and its width in millimetres on paper.
+   */
+  private drawMoveGuides(parent: SVGGraphicsElement, lines: readonly CardGuide[], gaps: readonly CardGapGuide[], perPixel: number): SVGGElement {
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'move-guides');
+    const line = (x1: number, y1: number, x2: number, y2: number, cls?: string) => {
+      const l = document.createElementNS(SVG_NS, 'line');
+      for (const [k, v] of Object.entries({ x1, y1, x2, y2 })) l.setAttribute(k, String(v));
+      // As thick and as finely dashed on the screen however far the page is zoomed.
+      l.style.strokeWidth = String(1.2 * perPixel);
+      l.style.strokeDasharray = cls ? 'none' : `${5 * perPixel} ${4 * perPixel}`;
+      if (cls) l.setAttribute('class', cls);
+      g.appendChild(l);
+    };
+    for (const l of lines) line(l.x1, l.y1, l.x2, l.y2);
+    const tick = 5 * perPixel;
+    const unitMm = this.unitMm();
+    for (const gap of gaps) {
+      const level = Math.abs(gap.y1 - gap.y2) < 1e-6;
+      line(gap.x1, gap.y1, gap.x2, gap.y2, 'measure');
+      for (const [x, y] of [
+        [gap.x1, gap.y1],
+        [gap.x2, gap.y2],
+      ])
+        if (level) line(x, y - tick, x, y + tick, 'measure');
+        else line(x - tick, y, x + tick, y, 'measure');
+      if (!unitMm) continue;
+      const text = document.createElementNS(SVG_NS, 'text');
+      text.setAttribute('class', 'gap-size');
+      text.setAttribute('font-size', String(11 * perPixel));
+      text.setAttribute('stroke-width', String(3 * perPixel));
+      text.setAttribute('x', String(level ? (gap.x1 + gap.x2) / 2 : gap.x1 + tick * 1.6));
+      text.setAttribute('y', String(level ? gap.y1 - tick * 1.6 : (gap.y1 + gap.y2) / 2));
+      text.setAttribute('text-anchor', level ? 'middle' : 'start');
+      text.setAttribute('dominant-baseline', level ? 'auto' : 'middle');
+      text.textContent = this.t('print.gap.size', { mm: mmText(gap.width * unitMm, this.i18n.locale().intl) });
+      g.appendChild(text);
+    }
+    parent.appendChild(g);
+    return g;
   }
 
   /** The box drawn with the right button follows the pointer, once it has moved a little. */
@@ -1620,6 +1661,15 @@ function placeOf(g: Element): { x: number; y: number } {
 
 function widthOf(g: Element, fallback: number): number {
   return Number(g.querySelector('rect')?.getAttribute('width')) || fallback;
+}
+
+function heightOf(g: Element, fallback: number): number {
+  return Number(g.querySelector('rect')?.getAttribute('height')) || fallback;
+}
+
+/** Millimetres to one decimal place (none when whole), as the language writes numbers. */
+export function mmText(mm: number, locale: string): string {
+  return mm.toLocaleString(locale, { maximumFractionDigits: 1 });
 }
 
 /** A line's key, for keeping it as it was led by hand. */

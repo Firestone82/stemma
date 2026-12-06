@@ -120,6 +120,17 @@
     stroke-dasharray: 5 4;
     pointer-events: none;
   }
+
+  /* A gap's width in millimetres, written beside it while a card is moved or when the gap is picked. */
+  ::ng-deep .gap-size {
+    fill: #d2452f;
+    stroke: #fffaf2;
+    paint-order: stroke;
+    stroke-linejoin: round;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    pointer-events: none;
+  }
 }
 
 /* The closer look; the page itself is unchanged. */
@@ -225,6 +236,11 @@
   top: 14px;
   bottom: auto;
   gap: 8px;
+
+  .gap-width {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 
   .gap-by {
     min-width: 7ch;
