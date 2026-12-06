@@ -41,6 +41,7 @@ import {
   LEGEND_GAP_CM,
   LETTERING_CM,
   LINE_HEIGHT,
+  Person,
   PrintSettings,
   TreeDocument,
   anchorShares,
@@ -300,6 +301,24 @@ export function renderPoster(input: PosterInput): PosterResult {
 }
 
 /**
+ * The tree with transgender people as their gender now (PrintSettings.transAsGender): a man or a woman, without
+ * the original name; with no gender entered, neither. The rest of the tree is the same objects.
+ */
+export function asTheirGender(doc: TreeDocument): TreeDocument {
+  if (!doc.people.some((p) => p.sex === 'transgender')) return doc;
+  return {
+    ...doc,
+    people: doc.people.map((p) => {
+      if (p.sex !== 'transgender') return p;
+      const person: Person = { ...p, sex: p.gender ?? 'unknown', name: { ...p.name } };
+      delete person.gender;
+      delete person.name.formerGiven;
+      return person;
+    }),
+  };
+}
+
+/**
  * What part of the tree a print with these settings shows, around `centerId` (and `partnerId`): see scopeDocument.
  * With nobody in the middle (PrintSettings.centerId null) the whole family, however far the settings reach;
  * people hidden from prints and those left out stay off all the same.
@@ -336,8 +355,9 @@ export function scopeOptions(settings: PrintSettings, centerId: string, partnerI
  * renderPoster a piece at a time (see Steps): fitting a big tree to its page takes seconds, and done in pieces
  * the window answers meanwhile and the work can be dropped for a page asked for after it.
  */
-export function* posterSteps(input: PosterInput): Steps<PosterResult> {
-  const settings: PrintSettings = { ...DEFAULT_PRINT, ...(input.settings ?? effectivePrint(input.doc)) };
+export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
+  const settings: PrintSettings = { ...DEFAULT_PRINT, ...(asked.settings ?? effectivePrint(asked.doc)) };
+  const input: PosterInput = settings.transAsGender ? { ...asked, doc: asTheirGender(asked.doc) } : asked;
   const say = (step: ProgressStep, detail?: Record<string, string | number>) => input.report?.(step, detail);
   say('start', { people: input.doc.people.length });
   const language = chartLanguage(input.language ?? input.doc.view.language);

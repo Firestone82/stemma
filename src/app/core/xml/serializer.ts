@@ -126,7 +126,13 @@ function writeView(w: XmlWriter, doc: TreeDocument): void {
 }
 
 function writePerson(w: XmlWriter, p: Person): void {
-  w.open('person', [['id', p.id], ['sex', p.sex], ['print', p.hiddenFromPrint ? 'hidden' : undefined], ...extAttrs(p.ext)]);
+  w.open('person', [
+    ['id', p.id],
+    ['sex', p.sex],
+    ['gender', p.sex === 'transgender' ? p.gender : undefined],
+    ['print', p.hiddenFromPrint ? 'hidden' : undefined],
+    ...extAttrs(p.ext),
+  ]);
   const nameAttrs: Attrs = [
     ['given', p.name.given],
     ['givenUnknown', p.name.givenUnknown ? 'true' : undefined],
@@ -225,6 +231,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['legendHeadWidth', p.legendHeadWidth ? String(Math.round(p.legendHeadWidth * 100) / 100) : undefined],
     ['legendBlocks', p.legendBlocks ? 'true' : undefined],
     ['legendFrameClear', p.legendFrameClear ? 'true' : undefined],
+    ['transAsGender', p.transAsGender ? 'true' : undefined],
     ['settingsPage', p.settingsPage ? undefined : 'false'],
     ['layoutChoice', p.layoutChoice ? String(p.layoutChoice) : undefined],
     ['amidPartners', p.amidPartners ? undefined : 'false'],

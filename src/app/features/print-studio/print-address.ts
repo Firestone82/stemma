@@ -54,6 +54,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   legendHeadWidth: true,
   legendBlocks: true,
   legendFrameClear: true,
+  transAsGender: true,
   settingsPage: true,
   layoutChoice: true,
   showFrame: true,

@@ -906,6 +906,7 @@ export class PrintModel {
             row('print.sp.birthNames', on(s.showBirthNames)),
             row('print.sp.ribbons', on(s.showRibbons)),
             row('print.sp.sexColors', on(s.sexColors)),
+            ...(s.transAsGender ? [row('print.sp.transAsGender', on(true))] : []),
             row('print.sp.frame', on(s.showFrame)),
             row('print.showDecorations', s.showDecorations ? t(`print.decorationInk.${s.decorationInk ?? 'light'}` as const) : on(false)),
           ],

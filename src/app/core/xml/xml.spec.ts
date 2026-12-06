@@ -122,6 +122,22 @@ describe('XML format', () => {
       expect(serializeTree(doc)).toContain('formerGiven="Clark"');
       expect(roundTrip(doc)).toEqual(doc);
     });
+
+    it("round-trips a transgender person's gender now, and the print setting that uses it", () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.people = doc.people.map((p) => (p.id === 'I12' ? { ...p, sex: 'transgender', gender: 'female' } : p));
+      doc.print = { ...DEFAULT_PRINT, ...doc.print, transAsGender: true };
+      const xml = serializeTree(doc);
+      expect(xml).toContain('<person id="I12" sex="transgender" gender="female">');
+      expect(xml).toMatch(/<print [^>]*transAsGender="true"/);
+      expect(roundTrip(doc)).toEqual(doc);
+    });
+
+    it('drops a gender on anyone not transgender', () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.people = doc.people.map((p) => (p.id === 'I12' ? { ...p, sex: 'male', gender: 'female' } : p));
+      expect(serializeTree(doc)).not.toContain('gender="female"');
+    });
   });
 
   describe('format 1.7', () => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, untracked } from '@angular/core';
 import { marriedSurnames } from '../../../../core/model/married-surnames';
 import { birthFather } from '../../../../core/model/surnames';
-import { PersonName, Person, Sex } from '../../../../core/model/types';
+import { Gender, PersonName, Person, Sex } from '../../../../core/model/types';
 import { TreeStore } from '../../../../core/store/tree-store';
 import { I18n } from '../../../../i18n/i18n';
 import { ChartModel } from '../../../../state/chart-model';
@@ -128,5 +128,11 @@ export class PersonNameForm {
 
   protected setSex(sex: Sex): void {
     this.people.update(this.person().id, { sex }, 'sex');
+  }
+
+  /** A transgender person's gender now, for prints that show them simply as that (PrintSettings.transAsGender). */
+  protected setGender(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.people.update(this.person().id, { gender: value === 'female' || value === 'male' ? (value as Gender) : undefined }, 'gender');
   }
 }

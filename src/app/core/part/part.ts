@@ -38,7 +38,7 @@ function eventText(e: LifeEvent | undefined): string {
 export function personValue(p: Person, field: PersonField): string {
   switch (field) {
     case 'sex':
-      return p.sex === 'unknown' ? '' : p.sex;
+      return p.sex === 'unknown' ? '' : p.sex + (p.sex === 'transgender' && p.gender ? `|${p.gender}` : '');
     case 'given':
       return p.name.given.trim() + (p.name.givenUnknown ? '|?' : '') + (p.name.formerGiven?.trim() ? `|was ${p.name.formerGiven.trim()}` : '');
     case 'surname':
@@ -65,6 +65,8 @@ export function withPersonField(target: Person, from: Person, field: PersonField
   switch (field) {
     case 'sex':
       next.sex = from.sex;
+      if (from.gender) next.gender = from.gender;
+      else delete next.gender;
       break;
     case 'given':
       next.name.given = from.name.given;

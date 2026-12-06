@@ -108,6 +108,13 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <xs:simpleType name="Gender">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="female"/>
+      <xs:enumeration value="male"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="DateQualifier">
     <xs:restriction base="xs:string">
       <xs:enumeration value="about"/>
@@ -409,6 +416,8 @@
     <xs:attribute name="decorationInk" type="xs:string"/>
     <!-- 1.6: people hidden from prints are printed all the same. -->
     <xs:attribute name="showHidden" type="xs:boolean" default="false"/>
+    <!-- 1.9: transgender people printed simply as their gender now (gender on person), without the original name. -->
+    <xs:attribute name="transAsGender" type="xs:boolean" default="false"/>
     <!-- 1.8: the PDF in pieces on sheets of this paper, to be glued together; borderless: the printer prints to the edge. -->
     <xs:attribute name="tiles" type="xs:string"/>
     <xs:attribute name="tilesBorderless" type="xs:boolean" default="false"/>
@@ -453,6 +462,8 @@
     </xs:sequence>
     <xs:attribute name="id" type="t:Id" use="required"/>
     <xs:attribute name="sex" type="t:Sex" default="unknown"/>
+    <!-- 1.9: with sex="transgender", the gender the person lives as now. -->
+    <xs:attribute name="gender" type="t:Gender"/>
     <!-- 1.6: "hidden" leaves the person out of prints; they stay on the chart. -->
     <xs:attribute name="print" type="t:PersonPrint"/>
     <xs:anyAttribute namespace="##other" processContents="lax"/>

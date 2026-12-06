@@ -9,6 +9,9 @@
 
 export type Sex = 'female' | 'male' | 'transgender' | 'other' | 'unknown';
 
+/** The gender a transgender person lives as (Person.gender). */
+export type Gender = 'female' | 'male';
+
 export type DateQualifier = 'about' | 'before' | 'after' | 'estimated' | 'calculated';
 
 /**
@@ -87,6 +90,11 @@ export interface Person {
   photo?: string;
   /** Left out of prints (format 1.6): still on the chart, never on paper. */
   hiddenFromPrint?: boolean;
+  /**
+   * A transgender person's gender now (format 1.9): a print can show them simply as that
+   * (PrintSettings.transAsGender). Not used for anyone else.
+   */
+  gender?: Gender;
   ext?: Extensions;
 }
 
@@ -344,6 +352,11 @@ export interface PrintSettings extends CardSettings {
   decorationInk?: DecorationInk;
   /** People hidden from prints are printed all the same. */
   showHidden: boolean;
+  /**
+   * Transgender people are printed simply as their gender now (Person.gender): no transgender colour or mark, and
+   * without their original name. The chart still shows both.
+   */
+  transAsGender: boolean;
   /**
    * Where the families' names (the legend) go when placed by hand: a box on the page, as shares of its width
    * and height, which the names are fitted into. Under the tree when not set.
@@ -611,6 +624,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   showFrame: true,
   showDecorations: false,
   showHidden: false,
+  transAsGender: false,
 };
 
 /** Print settings before anything was chosen: the cards and the relatives shown are those of the chart. */
@@ -646,6 +660,7 @@ export function emptyDocument(title = 'My family tree', now = new Date()): TreeD
 }
 
 export const SEX_VALUES: readonly Sex[] = ['female', 'male', 'transgender', 'other', 'unknown'];
+export const GENDER_VALUES: readonly Gender[] = ['female', 'male'];
 export const QUALIFIER_VALUES: readonly DateQualifier[] = ['about', 'before', 'after', 'estimated', 'calculated'];
 export const FAMILY_KIND_VALUES: readonly FamilyKind[] = ['marriage', 'partnership', 'unknown'];
 export const CHILD_RELATION_VALUES: readonly ChildRelation[] = ['biological', 'adopted', 'foster', 'step', 'unknown'];

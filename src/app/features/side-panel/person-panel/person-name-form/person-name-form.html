@@ -65,16 +65,26 @@
   <stemma-segmented class="fit" labelledBy="person-sex-label" [options]="sexes()" [value]="p.sex" (valueChange)="setSex($event)" />
 </div>
 @if (p.sex === 'transgender') {
-  <div class="field">
-    <label for="person-formerGiven">{{ t('name.formerGiven') }}</label>
-    <input
-      id="person-formerGiven"
-      class="input"
-      autocomplete="off"
-      [value]="p.name.formerGiven ?? ''"
-      [placeholder]="t('name.formerGivenPlaceholder')"
-      (input)="setName('formerGiven', $event)"
-      (change)="trimName('formerGiven', $event)"
-    />
+  <div class="grid-2">
+    <div class="field">
+      <label for="person-formerGiven">{{ t('name.formerGiven') }}</label>
+      <input
+        id="person-formerGiven"
+        class="input"
+        autocomplete="off"
+        [value]="p.name.formerGiven ?? ''"
+        [placeholder]="t('name.formerGivenPlaceholder')"
+        (input)="setName('formerGiven', $event)"
+        (change)="trimName('formerGiven', $event)"
+      />
+    </div>
+    <div class="field">
+      <label for="person-gender">{{ t('name.gender') }}</label>
+      <select id="person-gender" class="select" [title]="t('name.genderHint')" (change)="setGender($event)">
+        <option value="" [selected]="!p.gender">{{ t('name.genderNone') }}</option>
+        <option value="female" [selected]="p.gender === 'female'">{{ t('sex.female') }}</option>
+        <option value="male" [selected]="p.gender === 'male'">{{ t('sex.male') }}</option>
+      </select>
+    </div>
   </div>
 }

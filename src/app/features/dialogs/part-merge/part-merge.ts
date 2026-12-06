@@ -152,7 +152,7 @@ export class PartMerge {
     const p = rec as Person;
     switch (c.field) {
       case 'sex':
-        return this.t(`sex.${p.sex}` as MessageKey);
+        return this.t(`sex.${p.sex}` as MessageKey) + (p.sex === 'transgender' && p.gender ? ` (${this.t(`sex.${p.gender}`)})` : '');
       case 'given':
         return (
           (p.name.givenUnknown ? this.t('part.value.unknown') : p.name.given.trim() || this.t('part.value.none')) +

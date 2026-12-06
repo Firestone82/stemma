@@ -1,5 +1,11 @@
 <h3 id="print-g-cards">{{ t('print.cards') }}</h3>
 <stemma-card-settings idPrefix="print-cards" [columns]="true" [settings]="settings()" (settingsChange)="setCards($event)" />
+@if (hasTransgender() || settings().transAsGender) {
+  <div class="studio-option">
+    <stemma-switch [checked]="settings().transAsGender" (checkedChange)="model.set({ transAsGender: $event })">{{ t('print.transAsGender') }}</stemma-switch>
+    <span class="hint">{{ t('print.transAsGenderHint') }}</span>
+  </div>
+}
 <div class="studio-part" role="group" aria-labelledby="print-g-size">
   <h4 id="print-g-size">{{ t('print.cardSize') }}</h4>
   <div class="studio-option">
