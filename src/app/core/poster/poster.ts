@@ -1393,9 +1393,10 @@ function namesMarkup(ctx: PosterContext, box: Rect, block?: { letters: number; c
 
 /**
  * "Families" over the names, in small capitals, over a rule with a lozenge under the word and a dot at each end,
- * like the rules beside the page's title. The rule is as wide as asked (PrintSettings.legendHeadWidth; as the
- * word needs when not set, never wider than their box). Rule, word and lozenge are aligned alike
- * (PrintSettings.legendHeadAlign): at the box's left, over the middle of the names, or at the box's right.
+ * like the rules beside the page's title: each dot sits on the end of the rule, its middle on the edge of the
+ * rule's box. The rule is as wide as asked (PrintSettings.legendHeadWidth; the whole width of the names' box when
+ * not set, and never wider than it). Rule, word and lozenge are aligned alike (PrintSettings.legendHeadAlign): at
+ * the box's left, over the middle of the names, or at the box's right.
  */
 function namesHeading(ctx: PosterContext, names: { x: number; w: number }, box: { x: number; w: number }, y: number, size: number): string {
   const font: FontSpec = { ...heritage.legendStyle.font, size: size * 1.2, weight: 600, letterSpacing: 0.14 };
@@ -1403,7 +1404,7 @@ function namesHeading(ctx: PosterContext, names: { x: number; w: number }, box: 
   const dot = size * 0.16;
   const word = ctx.measure(ctx.language.families, font);
   const set = ctx.settings.legendHeadWidth ? ctx.settings.legendHeadWidth * 10 * PX_PER_MM : 0;
-  const hw = Math.min(box.w, Math.max(set || Math.max(word, gap * 4) + size * 1.2, word + size * 0.6));
+  const hw = set ? Math.min(box.w, Math.max(set, word + size * 0.6)) : box.w;
   const align = ctx.settings.legendHeadAlign;
   // The rule at the left, in the middle or at the right of the box, as the word is aligned on it.
   const left = align === 'left' ? box.x : align === 'right' ? box.x + box.w - hw : Math.min(Math.max(names.x + (names.w - hw) / 2, box.x), box.x + box.w - hw);
@@ -1416,9 +1417,9 @@ function namesHeading(ctx: PosterContext, names: { x: number; w: number }, box: 
   const run = (from: number, to: number) => (to - from > size * 0.1 ? `M${n(from)},${n(rule)}L${n(to)},${n(rule)}` : '');
   return (
     el('text', { x: cx, y: y + size * 1.2, 'text-anchor': 'middle', ...fontAttrs(font), fill: palette.accent }, text(ctx.language.families)) +
-    el('path', { d: run(left + dot * 2, cx - gap) + run(cx + gap, right - dot * 2), ...stroke }) +
-    el('circle', { cx: n(left + dot), cy: n(rule), r: n(dot), fill: palette.accent }) +
-    el('circle', { cx: n(right - dot), cy: n(rule), r: n(dot), fill: palette.accent }) +
+    el('path', { d: run(left, cx - gap) + run(cx + gap, right), ...stroke }) +
+    el('circle', { cx: n(left), cy: n(rule), r: n(dot), fill: palette.accent }) +
+    el('circle', { cx: n(right), cy: n(rule), r: n(dot), fill: palette.accent }) +
     el('path', {
       d: `M${n(cx)},${n(rule - gap * 0.45)}L${n(cx + gap * 0.45)},${n(rule)}L${n(cx)},${n(rule + gap * 0.45)}L${n(cx - gap * 0.45)},${n(rule)}Z`,
       fill: palette.accent,

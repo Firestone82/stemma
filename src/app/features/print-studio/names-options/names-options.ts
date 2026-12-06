@@ -59,7 +59,7 @@ export class NamesOptions {
     this.model.set({ legendHeadAlign: x === 0 ? 'left' : x === 1 ? 'right' : undefined });
   }
 
-  /** How wide the heading and its rule are; empty for as wide as the word. Applied at once. */
+  /** How wide the heading and its rule are; empty for the whole width of the names' box. Applied at once. */
   protected setHeadWidth(event: Event): void {
     const raw = (event.target as HTMLInputElement).value.replace(',', '.').trim();
     const value = Number(raw);

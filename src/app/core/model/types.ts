@@ -317,9 +317,9 @@ export interface PrintSettings extends CardSettings {
   showLegend: boolean;
   /** A heading with an ornament over the families' names. */
   legendHeading: boolean;
-  /** Where the heading stands over the names: at their left, in the middle (when not set) or at their right; only as wide as its word. */
+  /** Where the heading stands over the names: at their left, in the middle (when not set) or at their right. */
   legendHeadAlign?: HeadAlign;
-  /** How wide the heading and its rule are, in centimetres (as wide as its word needs when not set); never wider than the names. */
+  /** How wide the heading and its rule are, in centimetres (the whole width of the names' box when not set); never wider than that box. */
   legendHeadWidth?: number;
   /**
    * The families' names (and the title) keep a place of their own that no card may stand on: the tree is fitted
