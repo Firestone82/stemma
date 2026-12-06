@@ -617,22 +617,22 @@ export class PrintPreview {
     if (seg + 2 < points.length && runsOn(points[seg + 1], points[seg + 2])) points.splice(seg + 2, 0, { ...points[seg + 1] });
     // What the stretch can line up with: the same stretches of other lines, the edges and middles of the cards
     // (kept clear of by the layout's margin), the line's own two ends.
-    const snaps: number[] = [];
+    const snaps: Snap[] = [];
     for (const other of this.lines()) {
       if (other === line) continue;
       for (let i = 1; i < other.points.length; i++) {
         const u = other.points[i - 1];
         const v = other.points[i];
-        if (level && Math.abs(u.y - v.y) < 0.01) snaps.push(u.y);
-        if (!level && Math.abs(u.x - v.x) < 0.01) snaps.push(u.x);
+        if (level && Math.abs(u.y - v.y) < 0.01) snaps.push({ v: u.y, lo: Math.min(u.x, v.x), hi: Math.max(u.x, v.x) });
+        if (!level && Math.abs(u.x - v.x) < 0.01) snaps.push({ v: u.x, lo: Math.min(u.y, v.y), hi: Math.max(u.y, v.y) });
       }
     }
     const margin = 6;
     for (const c of this.pageCards()?.cards ?? []) {
-      if (level) snaps.push(c.y - margin, c.y + c.h + margin, c.y + c.h / 2);
-      else snaps.push(c.x - margin, c.x + c.w + margin, c.x + c.w / 2);
+      const [lo, hi] = level ? [c.x, c.x + c.w] : [c.y, c.y + c.h];
+      for (const v of level ? [c.y - margin, c.y + c.h + margin, c.y + c.h / 2] : [c.x - margin, c.x + c.w + margin, c.x + c.w / 2]) snaps.push({ v, lo, hi });
     }
-    for (const e of [line.points[0], line.points[line.points.length - 1]]) snaps.push(level ? e.y : e.x);
+    for (const e of [line.points[0], line.points[line.points.length - 1]]) snaps.push(level ? { v: e.y, lo: e.x, hi: e.x } : { v: e.x, lo: e.y, hi: e.y });
     return {
       kept: new Set(points.filter((q) => line.points.some((o) => o.x === q.x && o.y === q.y))),
       points,
@@ -717,22 +717,29 @@ export class PrintPreview {
       d.overlay.parentNode?.appendChild(d.guide);
     }
     let v = d.was + delta;
-    const near = d.snaps.reduce<number | undefined>(
-      (best, s) => (Math.abs(s - v) < 6 * d.unit && (best === undefined || Math.abs(s - v) < Math.abs(best - v)) ? s : best),
-      undefined,
-    );
-    if (!event.altKey) v = near ?? Math.round(v / 4) * 4;
     const a = d.points[d.seg];
     const b = d.points[d.seg + 1];
+    // The stretch's own reach along itself, to tell which of the things in line with it is nearest.
+    const [from, to] = d.level ? [Math.min(a.x, b.x), Math.max(a.x, b.x)] : [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    const away = (s: Snap) => Math.max(0, s.lo - to, from - s.hi);
+    // The nearest place within reach; of things in line there, only the one nearest the stretch is shown.
+    const near = d.snaps
+      .filter((s) => Math.abs(s.v - v) < 6 * d.unit)
+      .sort((p, q) => {
+        const off = Math.abs(p.v - v) - Math.abs(q.v - v);
+        return Math.abs(off) > 0.01 ? off : away(p) - away(q);
+      })[0];
+    if (!event.altKey) v = near?.v ?? Math.round(v / 4) * 4;
     if (d.level) a.y = b.y = v;
     else a.x = b.x = v;
     d.overlay.setAttribute('d', roundedPath(d.points, 6));
     if (near === undefined) d.guide.style.display = 'none';
     else {
       d.guide.style.display = '';
-      const span = 400;
-      const mid = d.level ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
-      const [x1, y1, x2, y2] = d.level ? [mid - span, near, mid + span, near] : [near, mid - span, near, mid + span];
+      // From the stretch to what it is in line with, and no further.
+      const lo = Math.min(from, near.lo);
+      const hi = Math.max(to, near.hi);
+      const [x1, y1, x2, y2] = d.level ? [lo, near.v, hi, near.v] : [near.v, lo, near.v, hi];
       d.guide.setAttribute('x1', String(x1));
       d.guide.setAttribute('y1', String(y1));
       d.guide.setAttribute('x2', String(x2));
@@ -1725,7 +1732,14 @@ interface Stretch {
   seg: number;
   level: boolean;
   was: number;
-  snaps: number[];
+  snaps: Snap[];
+}
+
+/** A place a stretch being dragged can line up with (`v`), and how far along the stretch's way what is there reaches. */
+interface Snap {
+  v: number;
+  lo: number;
+  hi: number;
 }
 
 /** A card's menu asked for: whose, where on the screen, and every card selected with it (the card itself among them). */

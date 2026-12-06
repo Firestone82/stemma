@@ -53,6 +53,27 @@ describe('snapCard', () => {
     expect(s.pulledX).toBe(false);
   });
 
+  it('shows only the guide to the nearest of several cards it lines up with', () => {
+    const column = [card('far', 0, 0), card('near', 0, 100)];
+    const s = snapCard({ x: 3, y: 200, w: 100, h: 40 }, column, { reach: 8 });
+    expect(s.x).toBe(0);
+    expect(s.lines).toEqual([{ x1: 50, y1: 100, x2: 50, y2: 240 }]);
+  });
+
+  it('matches the nearest of several equal gaps and shows only that one', () => {
+    const rows = [card('a', 0, 0), card('b', 130, 0), card('c', 0, 300), card('d', 130, 300)];
+    const s = snapCard({ x: 263, y: 0, w: 100, h: 40 }, rows, { reach: 8 });
+    expect(s.x).toBe(260);
+    expect(s.gaps).toHaveLength(2);
+    expect(s.gaps[1]).toMatchObject({ x1: 100, x2: 130, y1: 20 });
+  });
+
+  it('does not match a gap wider than the card is long', () => {
+    const column = [card('a', 0, 0), card('b', 0, 200)];
+    const s = snapCard({ x: 300, y: 403, w: 100, h: 40 }, [...column, card('c', 300, 0)], { reach: 8 });
+    expect(s.y).toBe(403);
+  });
+
   it('has no usual gap where gapFor gives none', () => {
     const s = snapCard({ x: 125, y: 0, w: 100, h: 40 }, [card('?F1', 0, 0)], { reach: 8, gapFor: () => undefined });
     expect(s.pulledX).toBe(false);
