@@ -109,6 +109,9 @@
     @if (gap()) {
       <div class="gap-bar" role="group" [attr.aria-label]="t('print.gap.label')" [title]="t('print.gap.hint')">
         <span>{{ t('print.gap.label') }}</span>
+        @if (gapSizeText(); as size) {
+          <strong class="gap-width" aria-live="polite">{{ size }}</strong>
+        }
         <button
           type="button"
           class="zoom-btn"
