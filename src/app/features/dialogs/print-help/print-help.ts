@@ -22,7 +22,7 @@ const SECTIONS: readonly Section[] = [
     title: 'print.help.decorations.title',
     points: ['print.help.decorations.add', 'print.help.decorations.drag', 'print.help.decorations.keys', 'print.help.decorations.menu'],
   },
-  { title: 'print.help.view.title', points: ['print.help.view.zoom', 'print.help.view.pan', 'print.help.view.window'] },
+  { title: 'print.help.view.title', points: ['print.help.view.zoom', 'print.help.view.pan'] },
 ];
 
 /** Keyboard and mouse shortcuts: the keys as written on the keyboard, and what they do. */

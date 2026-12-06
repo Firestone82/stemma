@@ -419,7 +419,7 @@ export interface PrintSettings extends CardSettings {
   added?: readonly string[];
   /**
    * People left out of the print by a click on their card or a line, by id. Only kept with the settings saved for a
-   * couple (TreeDocument.savedPrints): the print at hand holds them in the studio's state until it is saved.
+   * couple or set of target families (TreeDocument.savedPrints): the print at hand holds them in the studio's state until it is saved.
    */
   omitted?: readonly string[];
   /**
@@ -572,8 +572,8 @@ export interface TreeDocument {
   /** Print and export settings; defaults apply until someone prints. */
   print?: PrintSettings;
   /**
-   * Print settings kept for particular people, one each (by their centerId): choosing that person for the middle
-   * of the page in the print studio brings them back.
+   * Print presets kept for a couple or a set of target families. Choosing the same couple or families in the
+   * print studio brings the preset back.
    */
   savedPrints?: PrintSettings[];
   /** Set in a file that holds a part of a tree, taken out to be filled in and merged back (format 1.9). */

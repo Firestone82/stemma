@@ -2,7 +2,16 @@ import { Injectable, Injector, computed, effect, inject, signal, untracked } fro
 import { bloodRelatives } from '../../core/kinship/kinship';
 import { CutLine, cutOff } from '../../core/model/cut-off';
 import { GAP_WIDEST } from '../../core/layout/gaps';
-import { forgetPrintFor, savePrintFor, savedPrintForCouple, savedPrintOf, updatePrint, useSavedPrint } from '../../core/model/operations';
+import {
+  forgetPrintFor,
+  printFamilyKey,
+  savePrintFor,
+  savedPrintForCouple,
+  savedPrintForFamilies,
+  savedPrintOf,
+  updatePrint,
+  useSavedPrint,
+} from '../../core/model/operations';
 import { isBrokenUp, relationshipStatus } from '../../core/model/relationship';
 import {
   Anchor,
@@ -74,7 +83,9 @@ export type PrintOutput = 'print' | 'pdf' | 'png' | 'svg' | 'word';
 export function samePrint(a: PrintSettings, b: PrintSettings): boolean {
   const x = a as unknown as Record<string, unknown>;
   const y = b as unknown as Record<string, unknown>;
-  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) => JSON.stringify(x[key]) === JSON.stringify(y[key]));
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) =>
+    key === 'families' ? printFamilyKey(a.families) === printFamilyKey(b.families) : JSON.stringify(x[key]) === JSON.stringify(y[key]),
+  );
 }
 
 /**
@@ -574,12 +585,24 @@ export class PrintModel {
   toggleFamily(key: string): void {
     const now = this.settings().families ?? [];
     const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
-    this.set({ families: next.length ? next : undefined }, `print families ${++this.stepCount}`);
+    this.chooseFamilies(next);
   }
 
   /** Back to every family. */
   clearFamilies(): void {
-    this.set({ families: undefined }, `print families ${++this.stepCount}`);
+    this.chooseFamilies([]);
+  }
+
+  private chooseFamilies(families: readonly string[]): void {
+    const step = `print families ${++this.stepCount}`;
+    const kept = savedPrintForFamilies(this.store.doc(), families);
+    if (kept) {
+      this.staged.set({});
+      this.useKept(kept, step);
+      this.ui.printEdited();
+    } else {
+      this.set({ families: families.length ? families : undefined }, step);
+    }
   }
 
   /** People brought onto the print by hand and still in the tree, by name. */
@@ -1025,7 +1048,7 @@ export class PrintModel {
   private readonly kept = computed(() => {
     const doc = this.store.doc();
     const keep = this.toKeep();
-    if (keep.centerId === null) return savedPrintOf(doc, null);
+    if (keep.centerId === null) return savedPrintForFamilies(doc, keep.families);
     const id = keep.centerId ?? '';
     // The partner not known yet (the page is still drawing for them): whatever is kept for the one in the middle.
     if (keep.partnerId === undefined) return savedPrintOf(doc, id);
@@ -1039,7 +1062,10 @@ export class PrintModel {
   /** Who the kept settings are for: the person in the middle, and their partner when the page shows one. */
   readonly savedNames = computed(() => {
     const s = this.saved() ?? this.toKeep();
-    if (s.centerId === null) return [this.i18n.t('print.wholeFamilyName')];
+    if (s.centerId === null) {
+      const families = this.chosenFamilies();
+      return families.length ? families.map((f) => f.label || this.i18n.t('overview.noSurname')) : [this.i18n.t('print.wholeFamilyName')];
+    }
     return [s.centerId, s.partnerId].filter((id): id is string => !!id).map((id) => this.nameOf(id));
   });
   /** The print as it is now differs from what is kept for the couple in the middle. */

@@ -1,4 +1,4 @@
-<section class="studio" [class.docked]="preview.isOpen()" aria-labelledby="studio-title">
+<section class="studio" aria-labelledby="studio-title">
   <header class="head">
     <button type="button" class="btn ghost back" (click)="model.close()"><stemma-icon name="chevronLeft" [size]="17" />{{ t('print.back') }}</button>
     <h2 id="studio-title">{{ t('print.title') }}</h2>
@@ -10,78 +10,61 @@
   </header>
 
   <div #body class="body" [class.fitted]="previewWidth() !== undefined" [style.--preview-w.px]="previewWidth()">
-    @if (preview.isOpen()) {
-      <div class="away" role="status">
-        <p>{{ t('print.window.note') }}</p>
-        @if (model.waiting()) {
-          <p class="waiting">
-            {{ t('print.boxMoved') }}
-            <button type="button" class="btn small primary" (click)="model.applyStaged()">{{ t('print.boxApply') }}</button>
-            <button type="button" class="btn small" (click)="model.discardStaged()">{{ t('print.boxDiscard') }}</button>
-          </p>
-        }
-        <button type="button" class="btn small" (click)="preview.close()"><stemma-icon name="popIn" [size]="15" />{{ t('print.window.back') }}</button>
-      </div>
-    } @else {
-      <stemma-print-preview
-        [svg]="model.poster()?.svg ?? null"
-        [width]="model.poster()?.width ?? 0"
-        [height]="model.poster()?.height ?? 0"
-        [summary]="model.summary()"
-        [note]="model.sizeNote()"
-        [omitted]="model.omittedCount()"
-        [drawing]="model.drawing()"
-        [progress]="model.note()"
-        [canPopOut]="preview.available()"
-        [popOutFailed]="preview.failed()"
-        (popOut)="preview.open()"
-        (boxMenu)="openBoxMenu($event)"
-        [decorations]="model.poster()?.decorations ?? []"
-        [border]="model.poster()?.border ?? null"
-        [decorationGhost]="decorationMenuRef.preview()"
-        [decorationInk]="model.settings().decorationInk"
-        [pageMm]="model.poster()?.paper ? { w: model.poster()!.paper!.widthMm, h: model.poster()!.paper!.heightMm } : null"
-        (decorationsChange)="model.set({ decorations: $event })"
-        (decorationMenu)="openDecorationMenu($event)"
-        (pageMenu)="openPageMenu($event)"
-        (cardMenu)="openMenu($event)"
-        (restore)="model.restoreOmitted()"
-        [legend]="model.poster()?.legend ?? null"
-        [title]="model.poster()?.title ?? null"
-        (boxesPlace)="placeBoxes($event)"
-        [inner]="model.poster()?.inner ?? null"
-        [cornerClear]="model.poster()?.cornerClear ?? { x: 0, y: 0 }"
-        [staged]="model.stagedBoxes()"
-        [waiting]="model.waiting()"
-        [boxGap]="model.boxGap()"
-        [blocking]="{ legend: model.settings().legendBlocks, title: true }"
-        (apply)="model.applyStaged()"
-        (discard)="model.discardStaged()"
-        [namesIn]="model.poster()?.namesIn ?? null"
-        [namesStyle]="namesStyle()"
-        [cardUnits]="model.poster()?.cardUnits ?? null"
-        [gapFor]="model.gapFor()"
-        [moved]="model.movedCount()"
-        (unmove)="model.unmove()"
-        [added]="model.addedCount()"
-        (unadd)="model.clearAdded()"
-        [lines]="model.poster()?.lines ?? []"
-        [endedKeys]="model.endedKeys()"
-        (lineMenu)="openLineMenu($event)"
-        (lineEnd)="model.setLineEnd($event.key, $event.end)"
-        [bent]="model.bentCount()"
-        (unbend)="model.unbend()"
-        [bentKeys]="model.bentKeys()"
-        (lineUnbend)="model.unbend($event)"
-        (lineBend)="model.bendLine($event.key, $event.points)"
-        (cardsMove)="model.moveCards($event.personIds, $event.dx, $event.dy, $event.alone)"
-        [gaps]="model.settings().gaps ?? {}"
-        [gapped]="model.gappedCount()"
-        [unitMm]="model.poster() ? model.poster()!.cardMm.w / model.poster()!.cardUnits.w : 0"
-        (gapChange)="model.setGap($event.key, $event.by)"
-        (ungap)="model.ungap()"
-      />
-    }
+    <stemma-print-preview
+      [svg]="model.poster()?.svg ?? null"
+      [width]="model.poster()?.width ?? 0"
+      [height]="model.poster()?.height ?? 0"
+      [summary]="model.summary()"
+      [note]="model.sizeNote()"
+      [omitted]="model.omittedCount()"
+      [drawing]="model.drawing()"
+      [progress]="model.note()"
+      (boxMenu)="openBoxMenu($event)"
+      [decorations]="model.poster()?.decorations ?? []"
+      [border]="model.poster()?.border ?? null"
+      [decorationGhost]="decorationMenuRef.preview()"
+      [decorationInk]="model.settings().decorationInk"
+      [pageMm]="model.poster()?.paper ? { w: model.poster()!.paper!.widthMm, h: model.poster()!.paper!.heightMm } : null"
+      (decorationsChange)="model.set({ decorations: $event })"
+      (decorationMenu)="openDecorationMenu($event)"
+      (pageMenu)="openPageMenu($event)"
+      (cardMenu)="openMenu($event)"
+      (restore)="model.restoreOmitted()"
+      [legend]="model.poster()?.legend ?? null"
+      [title]="model.poster()?.title ?? null"
+      (boxesPlace)="placeBoxes($event)"
+      [inner]="model.poster()?.inner ?? null"
+      [cornerClear]="model.poster()?.cornerClear ?? { x: 0, y: 0 }"
+      [staged]="model.stagedBoxes()"
+      [waiting]="model.waiting()"
+      [boxGap]="model.boxGap()"
+      [blocking]="{ legend: model.settings().legendBlocks, title: true }"
+      (apply)="model.applyStaged()"
+      (discard)="model.discardStaged()"
+      [namesIn]="model.poster()?.namesIn ?? null"
+      [namesStyle]="namesStyle()"
+      [cardUnits]="model.poster()?.cardUnits ?? null"
+      [gapFor]="model.gapFor()"
+      [moved]="model.movedCount()"
+      (unmove)="model.unmove()"
+      [added]="model.addedCount()"
+      (unadd)="model.clearAdded()"
+      [lines]="model.poster()?.lines ?? []"
+      [endedKeys]="model.endedKeys()"
+      (lineMenu)="openLineMenu($event)"
+      (lineEnd)="model.setLineEnd($event.key, $event.end)"
+      [bent]="model.bentCount()"
+      (unbend)="model.unbend()"
+      [bentKeys]="model.bentKeys()"
+      (lineUnbend)="model.unbend($event)"
+      (lineBend)="model.bendLine($event.key, $event.points)"
+      (cardsMove)="model.moveCards($event.personIds, $event.dx, $event.dy, $event.alone)"
+      [gaps]="model.settings().gaps ?? {}"
+      [gapped]="model.gappedCount()"
+      [unitMm]="model.poster() ? model.poster()!.cardMm.w / model.poster()!.cardUnits.w : 0"
+      (gapChange)="model.setGap($event.key, $event.by)"
+      (ungap)="model.ungap()"
+    />
 
     <div class="controls scroll-fill" stemmaScroll>
       <div class="controls-body">

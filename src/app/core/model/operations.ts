@@ -565,6 +565,16 @@ function coupleKey(centerId: string | null | undefined, partnerId: string | null
   return [centerId ?? '', partnerId ?? ''].sort().join('|');
 }
 
+/** Target-family presets are shared by the same set of families, in any selection order. */
+export function printFamilyKey(families?: readonly string[]): string {
+  return JSON.stringify([...new Set(families)].sort());
+}
+
+export function savedPrintForFamilies(doc: TreeDocument, families?: readonly string[]): PrintSettings | undefined {
+  const key = printFamilyKey(families);
+  return doc.savedPrints?.find((s) => s.centerId === null && printFamilyKey(s.families) === key);
+}
+
 /**
  * The print settings kept for a person, to bring back when they are picked for the middle (see
  * TreeDocument.savedPrints): one kept with them in the middle first, else one with them beside the one in the
@@ -572,8 +582,7 @@ function coupleKey(centerId: string | null | undefined, partnerId: string | null
  */
 export function savedPrintOf(doc: TreeDocument, personId: string | null): PrintSettings | undefined {
   const saved = doc.savedPrints ?? [];
-  // Nobody in the middle: what was kept for the whole family.
-  if (personId === null) return saved.find((s) => s.centerId === null);
+  if (personId === null) return savedPrintForFamilies(doc);
   const found = saved.find((s) => s.centerId === personId) ?? saved.find((s) => keptFor(s, personId));
   if (found || !personId) return found;
   // Kept without naming the partner (the page chose them): for any partner of the one it was kept for.
@@ -599,22 +608,30 @@ export function savedPrintForCouple(doc: TreeDocument, centerId: string | null, 
 /**
  * The print settings kept for the couple in the middle (centerId, and partnerId when it names one): either of
  * them brings it back. Each couple keeps its own, so someone married twice has one for each marriage; only what
- * was kept for this couple before is replaced.
+ * was kept for this couple before is replaced. Target-family presets are replaced by exact family selection.
  */
 export function savePrintFor(doc: TreeDocument, settings: PrintSettings): TreeDocument {
-  // Kept for a person, or for the whole family (nobody in the middle: one of those at most).
   if (!settings.centerId && settings.centerId !== null) return doc;
   const key = coupleKey(settings.centerId, settings.partnerId);
-  const same = (s: PrintSettings) => coupleKey(s.centerId, s.partnerId) === key || (s.partnerId === undefined && s.centerId === settings.centerId);
+  const familyKey = printFamilyKey(settings.families);
+  const same = (s: PrintSettings) =>
+    settings.centerId === null
+      ? s.centerId === null && printFamilyKey(s.families) === familyKey
+      : s.centerId !== null && (coupleKey(s.centerId, s.partnerId) === key || (s.partnerId === undefined && s.centerId === settings.centerId));
   const rest = (doc.savedPrints ?? []).filter((s) => !same(s));
   return { ...doc, savedPrints: [...rest, { ...settings }] };
 }
 
-/** The print settings kept for a couple (as savedPrintForCouple found them) forgotten. */
+/** Forgets the preset for the given couple or set of target families. */
 export function forgetPrintFor(doc: TreeDocument, kept: PrintSettings): TreeDocument {
   const key = coupleKey(kept.centerId, kept.partnerId);
   const all = doc.savedPrints ?? [];
-  const rest = all.filter((s) => s !== kept && !(s.partnerId === kept.partnerId && coupleKey(s.centerId, s.partnerId) === key));
+  const familyKey = printFamilyKey(kept.families);
+  const same = (s: PrintSettings) =>
+    kept.centerId === null
+      ? s.centerId === null && printFamilyKey(s.families) === familyKey
+      : s.centerId !== null && s.partnerId === kept.partnerId && coupleKey(s.centerId, s.partnerId) === key;
+  const rest = all.filter((s) => s !== kept && !same(s));
   if (rest.length === all.length) return doc;
   const next: TreeDocument = { ...doc, savedPrints: rest };
   if (!rest.length) delete next.savedPrints;

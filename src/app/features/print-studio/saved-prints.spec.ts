@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { sampleDocument } from '../../core/model/sample';
-import { forgetPrintFor, savePrintFor, savedPrintForCouple, savedPrintOf, updatePrint } from '../../core/model/operations';
+import { forgetPrintFor, savePrintFor, savedPrintForCouple, savedPrintForFamilies, savedPrintOf, updatePrint } from '../../core/model/operations';
 import { DEFAULT_PRINT, PrintSettings } from '../../core/model/types';
 import { TreeStore } from '../../core/store/tree-store';
 import { parseTree } from '../../core/xml/parser';
@@ -220,6 +220,50 @@ describe('print settings for someone with two partners in the studio', () => {
 });
 
 describe('print settings for the whole family', () => {
+  it('keeps independent presets for the same families in any order, including people without a surname', () => {
+    const store = TestBed.inject(TreeStore);
+    const model = TestBed.inject(PrintModel);
+    store.load(sampleDocument());
+    const [first, second] = model.familyChoices().filter((f) => f.key);
+    model.chooseMiddle('');
+    model.set({ paper: 'A0' });
+    model.saveForMiddle(false);
+
+    model.toggleFamily(first.key);
+    expect(model.saved()).toBeUndefined();
+    model.set({ paper: 'A1' });
+    model.saveForMiddle(false);
+    model.toggleFamily(second.key);
+    expect(model.saved()).toBeUndefined();
+    model.set({ paper: 'A2', showDecorations: true, decorationInk: 'strong' });
+    model.addPerson('I1');
+    model.saveForMiddle(false);
+
+    model.clearFamilies();
+    expect(model.settings().paper).toBe('A0');
+    model.toggleFamily(second.key);
+    model.toggleFamily(first.key);
+    expect(model.settings()).toMatchObject({ paper: 'A2', decorationInk: 'strong', added: ['I1'] });
+    expect(model.savedDiffers()).toBe(false);
+    model.clearAdded();
+    expect(model.settings().added).toBeUndefined();
+
+    model.clearFamilies();
+    model.toggleFamily('');
+    model.set({ paper: 'A4' });
+    model.saveForMiddle(false);
+    const back = parseTree(serializeTree(store.doc())).doc;
+    expect(back.print?.families).toEqual(['']);
+    expect(savedPrintForFamilies(back, [''])?.paper).toBe('A4');
+    expect(savedPrintForFamilies(back, [second.key, first.key])?.paper).toBe('A2');
+    expect(savedPrintForFamilies(back, [first.key])?.paper).toBe('A1');
+    expect(savedPrintForFamilies(back)?.paper).toBe('A0');
+
+    model.forgetSaved();
+    expect(store.doc().savedPrints).toHaveLength(3);
+    expect(savedPrintForFamilies(store.doc(), [''])).toBeUndefined();
+  });
+
   it('print everyone with nobody in the middle, kept in the file and brought back when the whole family is chosen', () => {
     const store = TestBed.inject(TreeStore);
     const model = TestBed.inject(PrintModel);

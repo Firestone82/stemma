@@ -54,13 +54,13 @@ export interface FormatVersion {
  *      relationship names, portraits), <background> and <arrangement> are no longer read, and are gone
  *      from a file once it is saved. People and families are as they were. Later in 1.9: moves (cards
  *      moved by hand), added (people brought onto the print by hand),
- *      families (the families a whole-family print is of, keys joined with |),
+ *      families (the families a target-family print is of, keys joined with |; | alone represents the empty surname),
  *      flipped (couples with their partners swapped from side to side) and
  *      siblingPlans (brothers and sisters stood in a row or a column by hand) on <print>; surnameFrom
  *      on <name>: the marriage whose husband's surname a woman married more than once bears; and
  *      showRelationships on <view> again: how everyone is related to the person in the middle, on the
  *      chart's cards (the chart is drawn the same whoever that is).
- *      <savedPrints>: print settings kept for particular people, a <print> for each (its center).
+ *      <savedPrints>: print settings kept for couples and sets of target families, a <print> for each.
  *      <part>: in a file holding a part of a tree taken out to be filled in elsewhere, how its people
  *      and families were then, so that merging it back can tell which side changed what.
  *      sex="transgender" on <person> (an older app reads it as unknown), and formerGiven on <name>:

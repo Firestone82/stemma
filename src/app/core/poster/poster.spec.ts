@@ -1,4 +1,6 @@
 import { sampleDocument } from '../model/sample';
+import { familyChoices } from '../model/family-keys';
+import { TreeIndex } from '../model/tree-index';
 import { DEFAULT_PRINT, PrintSettings, TreeDocument } from '../model/types';
 import { DocBuilder, pedigree, randomFamily } from '../testing/fixtures';
 import { palette } from './heritage';
@@ -807,8 +809,26 @@ describe('the printed page', () => {
     const cs = names(render(doc, page, { language: 'cs', omit: new Set(['F']) }).svg);
     expect(cs).toEqual(expect.arrayContaining(['Gawron', 'Svoboda']));
     expect(cs.join()).not.toMatch(/ová/);
-    // A language whose surnames do not change with sex leaves them as they are written.
-    expect(names(render(doc, page, { language: 'en', omit: new Set(['F']) }).svg)).toEqual(expect.arrayContaining(['Gawronová', 'Svoboda']));
+    // The family legend keeps the same names in English.
+    const en = names(render(doc, page, { language: 'en', omit: new Set(['F']) }).svg);
+    expect(en).toEqual(expect.arrayContaining(['Gawron', 'Svoboda']));
+    expect(en.join()).not.toMatch(/ová/);
+  });
+
+  it('keeps the lowest children’s lines plain when printing multiple target families', () => {
+    const b = new DocBuilder();
+    b.person('G', 'George', 'Smith', 'male');
+    b.person('P', 'Peter', 'Smith', 'male');
+    b.person('A', 'Alice', 'Jones', 'female');
+    b.person('C', 'Carol', 'Smith', 'female');
+    b.family('F1', ['G'], ['P']);
+    b.family('F2', ['P', 'A'], ['C']);
+    const doc = b.build();
+    const families = familyChoices(doc, new TreeIndex(doc)).map((f) => f.key);
+    const p = render(doc, { centerId: null, families, strongLines: true });
+    const page = new DOMParser().parseFromString(p.svg, 'image/svg+xml');
+    expect(page.querySelector('[data-child="C"]')?.getAttribute('stroke-width')).toBe('1.1');
+    expect(Number(page.querySelector('[data-child="P"]')?.getAttribute('stroke-width'))).toBeGreaterThan(1.1);
   });
 
   it('leaves the title, the family names and the frame out when switched off', () => {

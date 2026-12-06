@@ -1,10 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Orientation } from '../../../core/model/types';
+import { DECORATION_INKS, DecorationInk, Orientation } from '../../../core/model/types';
 import { FIT_PAPER, PAPERS, PX_PER_MM } from '../../../core/poster/paper';
 import { I18n } from '../../../i18n/i18n';
+import { MessageKey } from '../../../i18n/locales';
 import { SegmentOption, Segmented } from '../../../shared/segmented/segmented';
 import { Switch } from '../../../shared/switch/switch';
 import { PrintModel } from '../print-model';
+
+const INK_LABELS: Readonly<Record<DecorationInk, MessageKey>> = {
+  light: 'print.decorationInk.light',
+  medium: 'print.decorationInk.medium',
+  strong: 'print.decorationInk.strong',
+};
 
 /** The paper: its size, which way round it is, and the smaller sheets it is printed on in pieces. */
 @Component({
@@ -19,6 +26,8 @@ export class PaperOptions {
   protected readonly model = inject(PrintModel);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+
+  protected readonly inks = computed<SegmentOption<DecorationInk>[]>(() => DECORATION_INKS.map((value) => ({ value, label: this.t(INK_LABELS[value]) })));
 
   protected readonly papers = PAPERS;
   protected readonly fitPaper = FIT_PAPER;

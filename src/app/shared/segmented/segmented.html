@@ -13,6 +13,9 @@
       (keydown)="onKey($event, i)"
     >
       {{ o.label }}
+      @if (o.mark; as mark) {
+        <span class="mark" role="img" [attr.aria-label]="mark.label" [title]="mark.label"><stemma-icon [name]="mark.icon" [size]="13" /></span>
+      }
     </button>
   }
 </div>

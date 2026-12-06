@@ -1,27 +1,23 @@
 <h3 id="print-g-middle">{{ t('print.middle') }}</h3>
-<div class="studio-option">
-  <stemma-switch [checked]="model.wholeFamily()" (checkedChange)="setWhole($event)"
-    >{{ t('print.wholeFamily') }}
-    @if (wholeSaved()) {
-      <span class="saved-mark" role="img" [attr.aria-label]="t('print.hasSaved')" [title]="t('print.hasSaved')"
-        ><stemma-icon name="printer" [size]="13"
-      /></span>
-    }
-  </stemma-switch>
-  <span class="hint">{{ t('print.wholeFamilySwitchHint') }}</span>
-</div>
+<stemma-segmented labelledBy="print-g-middle" [options]="modes()" [value]="model.wholeFamily()" (valueChange)="setWhole($event)" />
 @if (model.wholeFamily()) {
+  <span class="hint">{{ t('print.targetFamilyHint') }}</span>
   <div class="whole">
     <div class="field">
       <label for="print-family">{{ t('print.familyAdd') }}</label>
-      <stemma-search-select inputId="print-family" [options]="familyOptions()" [value]="''" (valueChange)="addFamily($event)" />
+      <stemma-search-select inputId="print-family" [options]="familyOptions()" [value]="null" (valueChange)="model.toggleFamily($event)" />
     </div>
     <ul class="chips" [attr.aria-label]="t('print.families')">
       @for (f of model.chosenFamilies(); track f.key) {
         <li class="chip">
           {{ f.label || t('overview.noSurname') }}
           <span class="count">{{ f.count }}</span>
-          <button type="button" class="btn icon small ghost" [attr.aria-label]="t('print.familyRemove', { name: f.label })" (click)="model.toggleFamily(f.key)">
+          <button
+            type="button"
+            class="btn icon small ghost"
+            [attr.aria-label]="t('print.familyRemove', { name: f.label || t('overview.noSurname') })"
+            (click)="model.toggleFamily(f.key)"
+          >
             <stemma-icon name="close" [size]="13" />
           </button>
         </li>
@@ -29,6 +25,9 @@
         <li class="hint">{{ t('print.familiesAll') }}</li>
       }
     </ul>
+    @if (model.settings().families?.length) {
+      <button type="button" class="btn small clear" (click)="model.clearFamilies()">{{ t('print.familyClear') }}</button>
+    }
     <div class="field">
       <label for="print-member">{{ t('print.memberAdd') }}</label>
       <stemma-search-select inputId="print-member" [options]="memberOptions()" [value]="''" (valueChange)="addMember($event)" />
@@ -44,6 +43,7 @@
           </li>
         }
       </ul>
+      <button type="button" class="btn small clear" (click)="model.clearAdded()">{{ t('print.memberClear') }}</button>
     }
   </div>
 } @else {

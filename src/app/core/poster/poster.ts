@@ -18,6 +18,7 @@ import {
 } from '../card/card-design';
 import { LegendEntry, Tincture, assignColors, preferredSpelling } from '../colors/tinctures';
 import { chartLanguage, surnameLinesIn } from '../lang/language';
+import { masculineSurname } from '../lang/cs-surnames';
 import { Layouter } from '../layout/engine';
 import { chartAnchor } from '../layout/structure';
 import { Fitted, Room, fitLayoutSteps, fitShapesSteps, place } from '../layout/fit';
@@ -490,7 +491,7 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
   const familyOf = (p: Person) => births.get(p.id) || p.name.surname.trim();
   const colors = assignColors(doc, 'family', ranks, familyOf, input.doc);
   const known = maleSurnames(fullIndex);
-  const masculine = mensFamilyNames(doc, input.doc, familyOf, (label) => language.surnameFor(label, 'male', known));
+  const masculine = mensFamilyNames(doc, input.doc, familyOf, (label) => masculineSurname(label, known));
   ctx.legend = colors.legend.map((l) => ({ ...l, label: l.key === '' ? language.others : masculine(l.key, l.label) }));
   const generations = new Set(ranks.values()).size;
   ctx.subtitle =
@@ -869,7 +870,14 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
     { of: lineage(partnerId), colour: colourOf(partnerId) },
   ];
   // Whoever is in a direct line is the child of people in it too, known or not (a line up to parents nobody knows).
-  const direct = (l: { childId: string; trunk: boolean }) => lines.find((x) => x.of.has(l.childId))?.colour ?? (l.trunk ? palette.trunk : undefined);
+  // The layout can use a child as a root when joining target families. Only parents and ancestors are emphasized.
+  const printedParents =
+    settings.centerId === null && new Set(settings.families).size > 1
+      ? new Set(doc.families.filter((f) => f.children.length).flatMap((f) => f.partners))
+      : undefined;
+  const lowestChild = (id: string) => !!printedParents && !printedParents.has(id);
+  const direct = (l: { childId: string; trunk: boolean }) =>
+    lowestChild(l.childId) ? undefined : (lines.find((x) => x.of.has(l.childId))?.colour ?? (l.trunk ? palette.trunk : undefined));
   // Every stretch is drawn once, by the first line that runs along it: the direct lines first, so what they share with others is theirs.
   const ordered = [...layout.lines].sort(
     (a, b) => Number(!!direct(b)) - Number(!!direct(a)) || Number(a.relation !== 'biological') - Number(b.relation !== 'biological'),
@@ -884,7 +892,7 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
       d: paths[i],
       fill: 'none',
       stroke: colour ?? palette.line,
-      'stroke-width': (colour ? 2.3 : 1.1) * weight,
+      'stroke-width': (colour ? 2.3 : 1.1) * (lowestChild(l.childId) ? 1 : weight),
       'stroke-linecap': 'round',
       'stroke-dasharray': RELATION_DASH[l.relation],
       // A click on a line in the print studio takes away what hangs on it.

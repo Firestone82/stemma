@@ -77,40 +77,6 @@
   }
 }
 
-/* The page is in a window of its own (preview-window/): the settings take the width, in a column. */
-.studio.docked {
-  .body,
-  .body.fitted {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .controls {
-    width: min(560px, 100%);
-    margin: 0 auto;
-    border-left: 0;
-  }
-}
-
-/* Where the page was: a note that it has its own window, and the way back. */
-.away {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  width: min(560px, calc(100% - 44px));
-  margin: 14px auto 0;
-  padding: 10px 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-md);
-  background: var(--sheet-2);
-
-  p {
-    margin: 0;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
-}
-
 @media (max-width: 860px) {
   .head {
     flex-wrap: wrap;

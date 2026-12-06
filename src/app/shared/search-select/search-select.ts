@@ -32,7 +32,7 @@ export class SearchSelect {
 
   readonly inputId = input.required<string>();
   readonly options = input.required<readonly SearchOption[]>();
-  readonly value = input<string>('');
+  readonly value = input<string | null>('');
   readonly disabled = input(false);
   readonly valueChange = output<string>();
 

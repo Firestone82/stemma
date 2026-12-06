@@ -278,7 +278,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ],
     ['added', p.added?.length ? p.added.join(' ') : undefined],
     ['omitted', p.omitted?.length ? p.omitted.join(' ') : undefined],
-    ['families', p.families?.length ? p.families.join('|') : undefined],
+    ['families', p.families?.length ? p.families.join('|') || '|' : undefined],
     ['flipped', p.flipped?.length ? p.flipped.join(' ') : undefined],
     [
       'siblingPlans',

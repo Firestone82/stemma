@@ -21,7 +21,7 @@ describe('CentreOptions', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     // Nothing saved for the whole family yet.
-    expect(el.querySelector('.saved-mark')).toBeNull();
+    expect(el.querySelector('stemma-segmented .mark')).toBeNull();
     // The one in the middle has saved settings: marked on the picker itself.
     expect(el.querySelector('button#print-center .mark')?.getAttribute('aria-label')).toBe('Print settings saved');
 
@@ -45,6 +45,6 @@ describe('CentreOptions', () => {
     doc = savePrintFor(store.doc(), settings({ centerId: null, paper: 'A2' }));
     store.load(doc);
     await fixture.whenStable();
-    expect(el.querySelector('.saved-mark')).not.toBeNull();
+    expect(el.querySelector('stemma-segmented .mark')?.closest('button')?.textContent?.trim()).toBe('Target family');
   });
 });

@@ -5,8 +5,9 @@ import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
 import { Icon } from '../../../shared/icon/icon';
 import { SearchOption, SearchSelect } from '../../../shared/search-select/search-select';
+import { SegmentOption, Segmented } from '../../../shared/segmented/segmented';
 import { Switch } from '../../../shared/switch/switch';
-import { savedPrintForCouple, savedPrintOf } from '../../../core/model/operations';
+import { savedPrintForCouple, savedPrintForFamilies, savedPrintOf } from '../../../core/model/operations';
 import { PrintModel } from '../print-model';
 import { TreeStore } from '../../../core/store/tree-store';
 
@@ -22,7 +23,7 @@ const ARRANGEMENT: readonly { key: ArrangeKey; label: MessageKey; hint: MessageK
 /** Who stands in the middle of the page, with which partner, and how the families are arranged around them. */
 @Component({
   selector: 'stemma-centre-options',
-  imports: [Switch, SearchSelect, Icon],
+  imports: [Switch, SearchSelect, Segmented, Icon],
   templateUrl: './centre-options.html',
   styleUrl: './centre-options.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,19 +45,35 @@ export class CentreOptions {
     return this.model.people().map((p) => ({ id: p.id, label: p.name, detail: p.dates, mark: savedPrintOf(doc, p.id) ? mark : undefined }));
   });
 
-  /** Whether settings were saved for the whole family. */
-  protected readonly wholeSaved = computed(() => !!savedPrintOf(this.store.doc(), null));
+  protected readonly modes = computed<SegmentOption<boolean>[]>(() => {
+    const families = this.model.wholeFamily() ? this.model.settings().families : undefined;
+    return [
+      { value: false, label: this.t('print.mode.couple') },
+      {
+        value: true,
+        label: this.t('print.mode.target'),
+        mark: savedPrintForFamilies(this.store.doc(), families) ? this.savedMark() : undefined,
+      },
+    ];
+  });
 
   /** The person last in the middle, to go back to when the whole family is switched off. */
   private readonly lastMiddle = signal('');
 
   /** Families not chosen yet, to add one to the whole family print. */
   protected readonly familyOptions = computed<SearchOption[]>(() => {
+    const doc = this.store.doc();
+    const mark = this.savedMark();
     const chosen = new Set(this.model.settings().families ?? []);
     return this.model
       .familyChoices()
       .filter((f) => !chosen.has(f.key))
-      .map((f) => ({ id: f.key, label: f.label || this.t('overview.noSurname'), detail: String(f.count) }));
+      .map((f) => ({
+        id: f.key,
+        label: f.label || this.t('overview.noSurname'),
+        detail: String(f.count),
+        mark: savedPrintForFamilies(doc, [...chosen, f.key]) ? mark : undefined,
+      }));
   });
 
   /** People not on the print yet, to bring onto it. */
@@ -76,10 +93,6 @@ export class CentreOptions {
     } else {
       this.model.chooseMiddle(this.lastMiddle() || this.store.doc().meta.homePersonId || this.model.people()[0]?.id || '');
     }
-  }
-
-  protected addFamily(key: string): void {
-    if (key) this.model.toggleFamily(key);
   }
 
   protected addMember(id: string): void {

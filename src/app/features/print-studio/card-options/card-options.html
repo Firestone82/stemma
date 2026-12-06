@@ -28,16 +28,4 @@
       <stemma-switch [checked]="s.on" (checkedChange)="toggle(s.key, $event)">{{ t(s.label) }}</stemma-switch>
     }
   </div>
-  @if (settings().showDecorations) {
-    <div class="field decoration-ink">
-      <span class="field-label" id="print-decoration-ink">{{ t('print.decorationInk') }}</span>
-      <stemma-segmented
-        labelledBy="print-decoration-ink"
-        [compact]="true"
-        [options]="inks()"
-        [value]="settings().decorationInk ?? 'light'"
-        (valueChange)="model.set({ decorationInk: $event === 'light' ? undefined : $event })"
-      />
-    </div>
-  }
 </div>

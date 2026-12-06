@@ -39,11 +39,6 @@ export class PrintPreview {
   readonly height = input(0);
   readonly summary = input('');
   readonly note = input<{ warn: boolean; text: string } | null>(null);
-  /** Whether the page can have a window of its own here. */
-  readonly canPopOut = input(false);
-  /** The browser did not open that window. */
-  readonly popOutFailed = input(false);
-  readonly popOut = output<void>();
   /** The menu of the families' names' box was asked for (right click): where. */
   readonly boxMenu = output<{ x: number; y: number }>();
   /** A card's menu was asked for (right click, or a long press): the person's id, where, and the cards selected with it. */

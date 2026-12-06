@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output } from '@angular/core';
+import { Icon } from '../icon/icon';
 
 export interface SegmentOption<T> {
   value: T;
@@ -8,11 +9,13 @@ export interface SegmentOption<T> {
   disabled?: boolean;
   /** The whole word, when the label is a short form of it (a tooltip, and what screen readers say). */
   title?: string;
+  mark?: { icon: string; label: string };
 }
 
 /** A row of mutually exclusive choices that looks like tabs (a radio group). */
 @Component({
   selector: 'stemma-segmented',
+  imports: [Icon],
   templateUrl: './segmented.html',
   styleUrl: './segmented.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

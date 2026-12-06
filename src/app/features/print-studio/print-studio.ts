@@ -17,7 +17,6 @@ import { MessageKey } from '../../i18n/locales';
 import { PrintModel } from './print-model';
 import { BoxesPlaced, CardMenuAsk, LineMenuAsk, PrintPreview, placedSettings } from './print-preview/print-preview';
 import { ContextMenu } from './context-menu/context-menu';
-import { PreviewWindow } from './preview-window/preview-window';
 import { ReachOptions } from './reach-options/reach-options';
 import { TitleOptions } from './title-options/title-options';
 
@@ -32,9 +31,7 @@ const PREVIEW_PAD_Y = 24 + 14 + 12 + 22;
  * place of the chart: the page as large as the window's height allows on the
  * left, and on the right, taking all the width the page does not need, the
  * print style, who is in the middle, how far the tree reaches, what the cards
- * show and the paper; Print and the files in the bar at the top. The page can
- * have a window of its own (PreviewWindow); the settings then take the whole
- * width.
+ * show and the paper; Print and the files in the bar at the top.
  */
 @Component({
   selector: 'stemma-print-studio',
@@ -60,7 +57,6 @@ const PREVIEW_PAD_Y = 24 + 14 + 12 + 22;
 })
 export class PrintStudio {
   protected readonly model = inject(PrintModel);
-  protected readonly preview = inject(PreviewWindow);
   protected readonly t = inject(I18n).t;
   private readonly ui = inject(UiState);
 

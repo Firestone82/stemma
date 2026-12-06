@@ -1,5 +1,6 @@
 import { isValidDateValue } from '../model/dates';
 import { ID_PATTERN, newId } from '../model/ids';
+import { printFamilyKey } from '../model/operations';
 import { GAP_WIDEST, gapPeople } from '../layout/gaps';
 import {
   CHILD_RELATION_VALUES,
@@ -349,18 +350,18 @@ class Reader {
     const doc: TreeDocument = { meta, view, people, families };
     const printEl = first(root, 'print');
     if (printEl) doc.print = this.readPrint(printEl);
-    // Print settings kept for particular people: one for each, for someone in the tree.
+    // Print settings kept for couples in the tree or for different sets of target families.
     const savedEl = first(root, 'savedPrints');
     if (savedEl) {
       const ids = new Set(people.map((p) => p.id));
-      // The one kept for the whole family (nobody in the middle) under ''.
-      const byPerson = new Map<string, PrintSettings>();
+      const byTarget = new Map<string, PrintSettings>();
       for (const el of elements(savedEl, 'print')) {
         const print = this.readPrint(el);
-        if (print.centerId === null) byPerson.set('', print);
-        else if (print.centerId && ids.has(print.centerId)) byPerson.set(print.centerId, print);
+        if (print.centerId === null) byTarget.set('families:' + printFamilyKey(print.families), print);
+        else if (print.centerId && ids.has(print.centerId))
+          byTarget.set(JSON.stringify([print.centerId, print.partnerId, print.partnerId === undefined]), print);
       }
-      if (byPerson.size) doc.savedPrints = [...byPerson.values()];
+      if (byTarget.size) doc.savedPrints = [...byTarget.values()];
     }
     const partEl = first(root, 'part');
     if (partEl) doc.part = this.readPart(partEl);
@@ -562,8 +563,8 @@ class Reader {
     const omitted = [...new Set((el.getAttribute('omitted') ?? '').split(/\s+/).filter(Boolean))];
     if (omitted.length) print.omitted = omitted;
     // "novak|svoboda": the families a print of the whole family is of.
-    const families = [...new Set((el.getAttribute('families') ?? '').split('|').filter((k) => k !== ''))];
-    if (families.length) print.families = families;
+    const families = el.getAttribute('families');
+    if (families) print.families = [...new Set(families.split('|'))];
     const flipped = [...new Set((el.getAttribute('flipped') ?? '').split(/\s+/).filter(Boolean))];
     if (flipped.length) print.flipped = flipped;
     // "F3:column F7:row": brothers and sisters arranged by hand, by their parents' family.

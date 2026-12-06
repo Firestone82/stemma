@@ -47,3 +47,26 @@
   <stemma-switch [checked]="s.settingsPage" (checkedChange)="model.set({ settingsPage: $event })">{{ t('print.settingsPage') }}</stemma-switch>
   <span class="hint">{{ t('print.settingsPageHint') }}</span>
 </div>
+<div class="studio-part" role="group" aria-labelledby="print-g-decorations">
+  <h4 id="print-g-decorations">{{ t('print.showDecorations') }}</h4>
+  <div class="studio-option">
+    <stemma-switch [checked]="s.showDecorations" (checkedChange)="model.set({ showDecorations: $event })">
+      {{ t(s.decorations ? 'print.showManualDecorations' : 'print.showAutoDecorations') }}
+    </stemma-switch>
+  </div>
+  @if (s.decorations) {
+    <button type="button" class="btn small" (click)="model.set({ decorations: undefined, showDecorations: true })">{{ t('print.decoration.reset') }}</button>
+  }
+  @if (s.showDecorations) {
+    <div class="field decoration-ink">
+      <span class="field-label" id="print-decoration-ink">{{ t('print.decorationInk') }}</span>
+      <stemma-segmented
+        labelledBy="print-decoration-ink"
+        [compact]="true"
+        [options]="inks()"
+        [value]="s.decorationInk ?? 'light'"
+        (valueChange)="model.set({ decorationInk: $event === 'light' ? undefined : $event })"
+      />
+    </div>
+  }
+</div>

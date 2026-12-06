@@ -4,16 +4,6 @@
       <span class="note"><span class="spinner" aria-hidden="true"></span>{{ progress() || t('print.drawing') }}</span>
     </div>
   }
-  @if (canPopOut() && svg()) {
-    <div class="pop-out">
-      <button type="button" class="btn small" (click)="popOut.emit()" [title]="t('print.window.open')">
-        <stemma-icon name="popOut" [size]="15" />{{ t('print.window.openShort') }}
-      </button>
-      @if (popOutFailed()) {
-        <p class="pop-out-failed" role="alert">{{ t('print.window.blocked') }}</p>
-      }
-    </div>
-  }
   @if (svg()) {
     <div
       class="sheet"
