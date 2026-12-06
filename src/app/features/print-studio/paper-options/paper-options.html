@@ -49,6 +49,10 @@
 </div>
 <div class="studio-part" role="group" aria-labelledby="print-g-decorations">
   <h4 id="print-g-decorations">{{ t('print.showDecorations') }}</h4>
+  @if (classic()) {
+    <p class="hint">{{ t('print.decoration.classic') }}</p>
+    <button type="button" class="btn small decoration-set" (click)="useChronicle()">{{ t('print.decoration.useChronicle') }}</button>
+  }
   @if (s.decorations) {
     <div class="studio-option">
       <stemma-switch [checked]="s.showDecorations" (checkedChange)="model.set({ showDecorations: $event })">

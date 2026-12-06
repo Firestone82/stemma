@@ -64,6 +64,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   decorations: false,
   decorationInk: true,
   decorationDensity: true,
+  classicDecorations: true,
   showHidden: true,
   legendBox: true,
   legendAnchor: true,

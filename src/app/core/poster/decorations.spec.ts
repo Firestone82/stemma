@@ -1,6 +1,6 @@
-import { DECORATION_KINDS } from '../model/types';
+import { LEGACY_DECORATION_KINDS } from '../model/types';
 import { MOTIFS, VARIANTS } from './decoration-motifs';
-import { autoDecorations, decorationPlaces, drawDecorations, placeDecorations, sprays } from './decorations';
+import { classicAutoDecorations as autoDecorations, decorationPlaces, drawDecorations, placeDecorations, sprays } from './decorations';
 
 describe('poster decorations', () => {
   const page = { x: 0, y: 0, w: 600, h: 400 };
@@ -139,7 +139,7 @@ describe('poster decorations', () => {
   });
 
   it('grows every drawing out of a side of the border', () => {
-    for (const kind of DECORATION_KINDS) expect(MOTIFS[kind].root).not.toBeNull();
+    for (const kind of LEGACY_DECORATION_KINDS) expect(MOTIFS[kind].root).not.toBeNull();
   });
 
   it('hangs a garland from the top of the border', () => {
