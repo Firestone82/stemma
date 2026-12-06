@@ -34,6 +34,7 @@ describe("the print studio's address", () => {
       showDecorations: true,
       title: 'The Novák family & friends',
       subtitle: '1990',
+      titleNote: 'For Grandma, 2026',
       cardGap: 12,
       legendBox: { x: 0.1, y: 0.7, w: 0.3, h: 0.2 },
       added: ['I20', 'I21'],

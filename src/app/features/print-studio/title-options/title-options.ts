@@ -31,7 +31,7 @@ export class TitleOptions {
     return s.titleAnchor ?? (s.titleAt ? null : 'top');
   });
 
-  protected setText(key: 'title' | 'subtitle', event: Event): void {
+  protected setText(key: 'title' | 'subtitle' | 'titleNote', event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.model.set({ [key]: value.trim() ? value : undefined });
   }

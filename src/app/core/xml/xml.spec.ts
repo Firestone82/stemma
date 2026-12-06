@@ -413,11 +413,12 @@ describe('XML format', () => {
         descendants: 'all',
         branches: 1,
         title: 'Rodina Ashworthových',
+        titleNote: 'K Vánocům 2026',
       };
       const xml = serializeTree(doc);
       expect(xml).toContain('<engagement date="2024-12-24" place="Prague, Czechia"/>');
       expect(xml).toMatch(
-        /<print paper="A2" orientation="landscape" center="I11" withPartner="false" ancestors="2" descendants="all" branches="1" inLawFamilies="true" title="Rodina Ashworthových"/,
+        /<print paper="A2" orientation="landscape" center="I11" withPartner="false" ancestors="2" descendants="all" branches="1" inLawFamilies="true" title="Rodina Ashworthových" titleNote="K Vánocům 2026"/,
       );
       expect(parseTree(xml).doc).toEqual(doc);
     });

@@ -400,6 +400,8 @@
     <xs:attribute name="siblingsOnly" type="xs:boolean" default="false"/>
     <xs:attribute name="title" type="xs:string"/>
     <xs:attribute name="subtitle" type="xs:string"/>
+    <!-- 1.9: a line of one's own under the subtitle, across from the years. -->
+    <xs:attribute name="titleNote" type="xs:string"/>
     <!-- 1.9: the parts of the page: the title across the top, the families' names, the frame. -->
     <xs:attribute name="showTitle" type="xs:boolean" default="true"/>
     <xs:attribute name="showLegend" type="xs:boolean" default="true"/>

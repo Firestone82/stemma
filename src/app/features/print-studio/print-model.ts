@@ -88,7 +88,7 @@ const NOTE_AFTER_MS = 180;
  * Settings that are typed. While only these change, a page that takes a while (the one before took longer than
  * SLOW_MS) waits until the typing stops, so long after the last key; a quick one follows every key.
  */
-const TYPED: ReadonlySet<string> = new Set<keyof PrintSettings>(['title', 'subtitle', 'titleSize', 'legendSize']);
+const TYPED: ReadonlySet<string> = new Set<keyof PrintSettings>(['title', 'subtitle', 'titleNote', 'titleSize', 'legendSize']);
 const TYPING_PAUSE_MS = 450;
 const SLOW_MS = 120;
 

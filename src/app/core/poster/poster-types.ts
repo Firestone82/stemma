@@ -52,6 +52,8 @@ export interface PosterContext {
   legendAt: 'below' | 'free' | 'none';
   title: string;
   subtitle: string;
+  /** A line of one's own under the subtitle (PrintSettings.titleNote); empty when none. */
+  note: string;
   /** First and last year in the print, when known. */
   years?: { from: number; to: number };
   now: Date;
