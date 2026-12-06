@@ -2,7 +2,7 @@
  * Where a card dragged about the print preview is pulled to: into line with the cards about it (their edges and
  * middles), the layout's gap away from a card beside it, as far from one as two others already stand apart, into
  * the middle of the room between two cards, or onto a line running past (its middle on the line). Across and down
- * each pull on their own; the nearest pull within reach wins. All in the layout's units.
+ * each pull on their own; the nearest pull within reach wins, and only its guide is shown. All in the layout's units.
  */
 
 /** A card on the page: who it is and where. */
@@ -56,6 +56,8 @@ export interface CardSnapped {
 
 interface Pull {
   at: number;
+  /** How far what it is lined up with (or the gap it matches) is from the card: of pulls to one place, the nearest is shown. */
+  dist: number;
   lines: CardGuide[];
   gaps: CardGapGuide[];
 }
@@ -101,6 +103,10 @@ function pull(box: Box, others: readonly SnapCard[], opts: CardSnapOptions, axis
   const here = pos(box);
   const candidates: Pull[] = [];
   const near = (at: number) => Math.abs(at - here) < opts.reach;
+  // How far apart two boxes are on the page (0 where they touch or overlap).
+  const apart = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+  const boxOfLine = (l: CardGuide): Box => ({ x: Math.min(l.x1, l.x2), y: Math.min(l.y1, l.y2), w: Math.abs(l.x2 - l.x1), h: Math.abs(l.y2 - l.y1) });
+  const add = (at: number, ref: Box, lines: CardGuide[], gaps: CardGapGuide[]) => candidates.push({ at, dist: apart(set(at), ref), lines, gaps });
 
   // A guide along the axis's cross direction at `v`, as long as the boxes reach.
   const lineAt = (v: number, ...boxes: Box[]): CardGuide => {
@@ -120,12 +126,13 @@ function pull(box: Box, others: readonly SnapCard[], opts: CardSnapOptions, axis
   // The next card on from `a` the way the axis runs, beside it: none between the two.
   const nextTo = (a: Box, b: Box) => !others.some((c) => c !== a && c !== b && beside(a, c) && pos(c) > pos(a) && pos(c) < pos(b));
 
-  // Gaps already between two cards side by side, to be matched.
+  // Gaps already between two cards side by side, to be matched: only ones no wider than the card is long, so a card
+  // is not held far off another just because two others somewhere stand as far apart.
   const gaps: { g: number; line: CardGapGuide }[] = [];
   for (const a of others)
     for (const b of others) {
       const g = pos(b) - pos(a) - len(a);
-      if (a !== b && g > EPS && beside(a, b) && nextTo(a, b)) gaps.push({ g, line: gapLine(a, b) });
+      if (a !== b && g > EPS && g <= len(box) && beside(a, b) && nextTo(a, b)) gaps.push({ g, line: gapLine(a, b) });
     }
 
   for (const o of others) {
@@ -137,7 +144,7 @@ function pull(box: Box, others: readonly SnapCard[], opts: CardSnapOptions, axis
       [pos(o) + len(o), pos(o) + len(o) - len(box)],
     ] as const;
     edges.forEach(([v, at], i) => {
-      if (near(at) && !edges.slice(0, i).some(([, other]) => Math.abs(other - at) < 1e-3)) candidates.push({ at, lines: [lineAt(v, o, set(at))], gaps: [] });
+      if (near(at) && !edges.slice(0, i).some(([, other]) => Math.abs(other - at) < 1e-3)) add(at, o, [lineAt(v, o, set(at))], []);
     });
     if (!beside(box, o)) continue;
     // Beside it: the layout's gap (across only), or a gap as wide as one already between two cards.
@@ -149,7 +156,7 @@ function pull(box: Box, others: readonly SnapCard[], opts: CardSnapOptions, axis
         if (!near(at)) continue;
         const moved = set(at);
         const measured = at > pos(o) ? gapLine(o, moved) : gapLine(moved, o);
-        candidates.push({ at, lines: [], gaps: line ? [measured, line] : [measured] });
+        add(at, line ? boxOfLine(line) : o, [], line ? [measured, line] : [measured]);
       }
     }
   }
@@ -164,7 +171,7 @@ function pull(box: Box, others: readonly SnapCard[], opts: CardSnapOptions, axis
       if (!near(at)) continue;
       const moved = set(at);
       if (others.some((c) => c !== a && c !== b && beside(moved, c) && pos(c) > pos(a) && pos(c) < pos(b))) continue;
-      candidates.push({ at, lines: [], gaps: [gapLine(a, moved), gapLine(moved, b)] });
+      add(at, a, [], [gapLine(a, moved), gapLine(moved, b)]);
     }
 
   // Its middle on a line running past it: an upright stretch across, a level one down.
@@ -181,34 +188,16 @@ function pull(box: Box, others: readonly SnapCard[], opts: CardSnapOptions, axis
     if (!near(at)) continue;
     const from = Math.min(lo, crossPos(box));
     const to = Math.max(hi, crossPos(box) + crossLen(box));
-    candidates.push({ at, lines: [across ? { x1: v, y1: from, x2: v, y2: to } : { x1: from, y1: v, x2: to, y2: v }], gaps: [] });
+    const guide = across ? { x1: v, y1: lo, x2: v, y2: hi } : { x1: lo, y1: v, x2: hi, y2: v };
+    add(at, boxOfLine(guide), [across ? { x1: v, y1: from, x2: v, y2: to } : { x1: from, y1: v, x2: to, y2: v }], []);
   }
 
-  const best = candidates.sort((a, b) => Math.abs(a.at - here) - Math.abs(b.at - here))[0];
-  if (!best) return undefined;
-  // Every edge, gap and line that meets at the same place is shown.
-  const same = candidates.filter((c) => Math.abs(c.at - best.at) < 1e-3);
-  // Guides along the same line, to several cards, drawn as one.
-  const merged = (list: CardGuide[]) => {
-    const out: CardGuide[] = [];
-    for (const l of list) {
-      const upright = Math.abs(l.x1 - l.x2) < 1e-3;
-      const same = out.find((o) =>
-        upright ? Math.abs(o.x1 - o.x2) < 1e-3 && Math.abs(o.x1 - l.x1) < 1e-3 : Math.abs(o.y1 - o.y2) < 1e-3 && Math.abs(o.y1 - l.y1) < 1e-3,
-      );
-      if (!same) out.push({ ...l });
-      else if (upright) [same.y1, same.y2] = [Math.min(same.y1, same.y2, l.y1, l.y2), Math.max(same.y1, same.y2, l.y1, l.y2)];
-      else [same.x1, same.x2] = [Math.min(same.x1, same.x2, l.x1, l.x2), Math.max(same.x1, same.x2, l.x1, l.x2)];
-    }
-    return out;
-  };
-  const unique = <T extends CardGuide>(list: T[]) =>
-    list.filter(
-      (g, i, all) =>
-        all.findIndex((o) => Math.abs(o.x1 - g.x1) < 1e-3 && Math.abs(o.y1 - g.y1) < 1e-3 && Math.abs(o.x2 - g.x2) < 1e-3 && Math.abs(o.y2 - g.y2) < 1e-3) ===
-        i,
-    );
-  return { at: best.at, lines: merged(same.flatMap((c) => c.lines)), gaps: unique(same.flatMap((c) => c.gaps)) };
+  // The nearest pull wins; of pulls to the same place, only the one to what is nearest the card is shown.
+  const best = candidates.sort((a, b) => {
+    const off = Math.abs(a.at - here) - Math.abs(b.at - here);
+    return Math.abs(off) > 1e-3 ? off : a.dist - b.dist;
+  })[0];
+  return best ? { at: best.at, dist: best.dist, lines: best.lines, gaps: best.gaps } : undefined;
 }
 
 /** The straight stretches of lines (each a list of points), upright and level ones only. */

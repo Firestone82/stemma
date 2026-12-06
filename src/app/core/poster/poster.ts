@@ -16,7 +16,7 @@ import {
   formerGivenOf,
   ribbonPath,
 } from '../card/card-design';
-import { LegendEntry, Tincture, assignColors } from '../colors/tinctures';
+import { LegendEntry, Tincture, assignColors, preferredSpelling } from '../colors/tinctures';
 import { chartLanguage, surnameLinesIn } from '../lang/language';
 import { Layouter } from '../layout/engine';
 import { chartAnchor } from '../layout/structure';
@@ -29,9 +29,9 @@ import { LAYOUT, LayoutCard, LayoutOptions, LayoutResult, PlanChoice, Pt, TIGHT_
 import { unionMark } from '../layout/union-marks';
 import { diedAtBirth } from '../model/completeness';
 import { dateYear } from '../model/dates';
-import { initials, nameUnknown } from '../model/names';
+import { initials, nameUnknown, surnameKey, unitingOf } from '../model/names';
 import { isBrokenUp, relationshipStatus } from '../model/relationship';
-import { birthSurname, birthSurnameUnknown } from '../model/surnames';
+import { birthSurname, birthSurnameUnknown, maleSurnames } from '../model/surnames';
 import { TreeIndex } from '../model/tree-index';
 import {
   Anchor,
@@ -487,8 +487,11 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
 
   // One colour per family name, as on the chart. The generations do not depend on how the tree is arranged.
   const ranks = layouter.run({ down: Infinity, bands: [Infinity], wingL: Infinity, wingR: Infinity, flankL: 'band', flankR: 'band', stack: false }).ranks;
-  const colors = assignColors(doc, 'family', ranks, (p) => births.get(p.id) || p.name.surname.trim(), input.doc);
-  ctx.legend = colors.legend.map((l) => ({ ...l, label: l.key === '' ? language.others : l.label }));
+  const familyOf = (p: Person) => births.get(p.id) || p.name.surname.trim();
+  const colors = assignColors(doc, 'family', ranks, familyOf, input.doc);
+  const known = maleSurnames(fullIndex);
+  const masculine = mensFamilyNames(doc, input.doc, familyOf, (label) => language.surnameFor(label, 'male', known));
+  ctx.legend = colors.legend.map((l) => ({ ...l, label: l.key === '' ? language.others : masculine(l.key, l.label) }));
   const generations = new Set(ranks.values()).size;
   ctx.subtitle =
     settings.subtitle?.trim() === '' ? '' : (settings.subtitle?.trim() ?? (doc.people.length ? language.summary(generations, doc.people.length) : ''));
@@ -1385,6 +1388,37 @@ interface NamesFit {
  * out: in the fewest columns that let all of them stand within its height, as long as its width allows; in as
  * many as its width allows, running past its foot, when they are too many for that.
  */
+/**
+ * The families' names as men of the family write them (Mikula, not Mikulová), even when only its women are
+ * printed: the men's spelling in the print, else in the whole tree, else the masculine form of `label`.
+ */
+function mensFamilyNames(
+  doc: TreeDocument,
+  whole: TreeDocument,
+  lineage: (p: Person) => string,
+  toMasculine: (label: string) => string,
+): (key: string, label: string) => string {
+  const united = unitingOf(whole.view);
+  const spellings = (people: readonly Person[]) => {
+    const out = new Map<string, Map<string, number>>();
+    for (const p of people) {
+      if (p.sex !== 'male') continue;
+      const raw = lineage(p);
+      const key = surnameKey(raw, united);
+      if (!key) continue;
+      const counts = out.get(key) ?? out.set(key, new Map()).get(key)!;
+      counts.set(raw, (counts.get(raw) ?? 0) + 1);
+    }
+    return out;
+  };
+  const printed = spellings(doc.people);
+  const all = spellings(whole.people);
+  return (key, label) => {
+    const men = printed.get(key) ?? all.get(key);
+    return men ? preferredSpelling(men) : toMasculine(label);
+  };
+}
+
 function namesIn(ctx: PosterContext, box: { w: number; h: number }, block?: { letters: number; columns: number }, letters?: number): NamesFit {
   const { entries, widths } = namesEntries(ctx);
   const head = namesHead(ctx);
