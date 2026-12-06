@@ -298,7 +298,8 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['decorationInk', p.decorationInk && p.decorationInk !== 'light' ? p.decorationInk : undefined],
     ['decorationDensity', p.decorationDensity === 'normal' ? undefined : p.decorationDensity],
     ['legendBox', p.legendBox ? [p.legendBox.x, p.legendBox.y, p.legendBox.w, p.legendBox.h].map((v) => Number(v.toFixed(4))).join(' ') : undefined],
-    ...extAttrs(p.ext),
+    // Older readers kept this known flag as an extension. Write it only from the current print scope.
+    ...extAttrs(p.ext).filter(([name]) => name !== 'wholeFamily'),
   ];
   if (p.ext?.elements?.length) {
     w.open('print', attrs);

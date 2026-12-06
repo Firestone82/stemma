@@ -287,6 +287,19 @@ describe('XML format', () => {
       expect(serializeTree(read.doc)).not.toMatch(/legendTop/);
     });
 
+    it('writes wholeFamily only once, including for previously loaded print profiles', () => {
+      const doc = sampleDocument();
+      doc.print = { ...DEFAULT_PRINT, centerId: null, ext: { attrs: { wholeFamily: 'true' } } };
+      doc.savedPrints = [{ ...doc.print, families: ['ashworth'] }];
+      const xml = serializeTree(doc);
+      expect(xml.match(/wholeFamily="true"/g)).toHaveLength(2);
+      const read = parseTree(xml).doc;
+      expect(read.print?.centerId).toBeNull();
+      expect(read.print?.ext?.attrs?.['wholeFamily']).toBeUndefined();
+      expect(read.savedPrints?.[0]).toMatchObject({ centerId: null, families: ['ashworth'] });
+      expect(read.savedPrints?.[0].ext?.attrs?.['wholeFamily']).toBeUndefined();
+    });
+
     it('keeps who a saved print leaves out', () => {
       const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
       doc.savedPrints = [{ ...DEFAULT_PRINT, centerId: 'I1', omitted: ['I3', 'I7'] }];

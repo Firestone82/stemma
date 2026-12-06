@@ -184,6 +184,7 @@ const KNOWN = {
       'center',
       'partner',
       'withPartner',
+      'wholeFamily',
       'targetCouple',
       'tight',
       'cardGap',
