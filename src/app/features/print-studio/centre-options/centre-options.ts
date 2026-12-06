@@ -7,7 +7,7 @@ import { Icon } from '../../../shared/icon/icon';
 import { SearchOption, SearchSelect } from '../../../shared/search-select/search-select';
 import { SegmentOption, Segmented } from '../../../shared/segmented/segmented';
 import { Switch } from '../../../shared/switch/switch';
-import { savedPrintForCouple, savedPrintForFamilies, savedPrintOf } from '../../../core/model/operations';
+import { printFamilyKey, savedPrintForCouple, savedPrintForFamilies, savedPrintOf } from '../../../core/model/operations';
 import { PrintModel } from '../print-model';
 import { TreeStore } from '../../../core/store/tree-store';
 
@@ -60,6 +60,22 @@ export class CentreOptions {
   /** The person last in the middle, to go back to when the whole family is switched off. */
   private readonly lastMiddle = signal('');
 
+  protected readonly familyProfiles = computed(() => {
+    const labels = new Map(this.model.familyChoices().map((f) => [f.key, f.label]));
+    return (this.store.doc().savedPrints ?? [])
+      .filter((print) => print.centerId === null)
+      .map((print) => {
+        const families = print.families ?? [];
+        return {
+          id: printFamilyKey(families),
+          label: families.length
+            ? families.map((key) => (key ? (labels.get(key) ?? key) : this.t('overview.noSurname'))).join(' & ')
+            : this.t('print.familiesAll'),
+          families,
+        };
+      });
+  });
+
   /** Families not chosen yet, to add one to the whole family print. */
   protected readonly familyOptions = computed<SearchOption[]>(() => {
     const doc = this.store.doc();
@@ -93,6 +109,17 @@ export class CentreOptions {
     } else {
       this.model.chooseMiddle(this.lastMiddle() || this.store.doc().meta.homePersonId || this.model.people()[0]?.id || '');
     }
+  }
+
+  protected readonly targetCoupleOptions = computed(() => [{ id: '', label: this.t('print.targetCouple.none') }, ...this.model.targetCouples()]);
+
+  protected readonly targetCouple = computed(() => {
+    const id = this.model.settings().targetCoupleId;
+    return this.model.targetCouples().some((couple) => couple.id === id) ? id : '';
+  });
+
+  protected chooseTargetCouple(id: string): void {
+    this.model.set({ targetCoupleId: id || undefined });
   }
 
   protected addMember(id: string): void {

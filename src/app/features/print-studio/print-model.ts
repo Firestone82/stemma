@@ -56,6 +56,7 @@ const RELAYOUT = new Set<keyof PrintSettings>([
   'paper',
   'orientation',
   'centerId',
+  'targetCoupleId',
   'partnerId',
   'families',
   'ancestors',
@@ -575,6 +576,17 @@ export class PrintModel {
   /** Every family of the tree, for choosing which a print of the whole family is of. */
   readonly familyChoices = computed(() => familyChoices(this.store.doc(), this.store.index()));
 
+  /** Couples whose two cards are on the target-family print. */
+  readonly targetCouples = computed(() => {
+    const s = this.settings();
+    if (s.centerId !== null) return [];
+    const scope = scopeDocument(this.store.doc(), this.store.index(), scopeOptions(s, '', undefined, new Set(this.ui.printOmitted())));
+    return scope.doc.families
+      .filter((family) => family.partners.length === 2)
+      .map((family) => ({ id: family.id, label: family.partners.map((id) => this.nameOf(id)).join(' & ') }))
+      .sort((a, b) => this.i18n.compare(a.label, b.label));
+  });
+
   /** The families the whole family print is of, as chosen (none chosen: all of them). */
   readonly chosenFamilies = computed(() => {
     const keys = new Set(this.settings().families ?? []);
@@ -593,7 +605,8 @@ export class PrintModel {
     this.chooseFamilies([]);
   }
 
-  private chooseFamilies(families: readonly string[]): void {
+  /** Selects a set of target families and restores its preset when one is saved. */
+  chooseFamilies(families: readonly string[]): void {
     const step = `print families ${++this.stepCount}`;
     const kept = savedPrintForFamilies(this.store.doc(), families);
     if (kept) {
@@ -752,8 +765,10 @@ export class PrintModel {
       .sort((a, b) => this.i18n.compare(a.name, b.name)),
   );
 
-  /** The person in the middle of the page as drawn; empty for the whole family. */
-  readonly centerId = computed(() => (this.wholeFamily() ? '' : (this.poster()?.centerId ?? this.store.doc().meta.homePersonId ?? '')));
+  /** The person in the middle of the page as drawn, when there is one. */
+  readonly centerId = computed(() =>
+    this.wholeFamily() ? (this.poster()?.centerId ?? '') : (this.poster()?.centerId ?? this.store.doc().meta.homePersonId ?? ''),
+  );
 
   /** Nobody in the middle: the whole family on the page (PrintSettings.centerId null). */
   readonly wholeFamily = computed(() => this.settings().centerId === null);
@@ -1015,7 +1030,7 @@ export class PrintModel {
   /** The settings as they would be kept: naming the person in the middle and the partner the page shows beside them. */
   private readonly toKeep = computed<PrintSettings>(() => {
     const s = this.settings();
-    // The whole family: kept as that, with nobody beside anybody.
+    // Target-family presets keep their family scope and any layout couple.
     if (s.centerId === null) {
       const whole: PrintSettings = { ...s, centerId: null };
       delete whole.partnerId;

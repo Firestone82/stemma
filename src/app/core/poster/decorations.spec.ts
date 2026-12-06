@@ -16,6 +16,24 @@ describe('poster decorations', () => {
     expect(placed.every((d) => d.rooted)).toBe(true);
   });
 
+  it('places fewer or more ornaments as space allows', () => {
+    const sparse = autoDecorations(page, [], [], [], cards, 'sparse');
+    const standard = autoDecorations(page, [], [], [], cards);
+    const dense = autoDecorations(page, [], [], [], cards, 'dense');
+    expect(sparse).toHaveLength(1);
+    expect(standard.length).toBeGreaterThan(sparse.length);
+    expect(dense.length).toBeGreaterThan(standard.length);
+  });
+
+  it('keeps fine automatic strokes visible on a small spray', () => {
+    const [spray] = sprays(page, [], [], { count: 10, width: 10 }, 1);
+    const svg = drawDecorations([spray], 'light', true);
+    const scale = Number(/scale\([^,]+,([^)]+)\)/.exec(svg)?.[1]);
+    const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((match) => Number(match[1]) * scale);
+    expect(Math.min(...widths)).toBeGreaterThan(0.75);
+    expect(svg).toMatch(/opacity="0\.55"/);
+  });
+
   it('keeps clear of the chart, the lettering and the frame’s ornaments', () => {
     const chart = { x: 120, y: 60, w: 360, h: 280 };
     const corners = [

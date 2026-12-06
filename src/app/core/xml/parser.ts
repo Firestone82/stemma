@@ -9,6 +9,8 @@ import {
   DateStyle,
   ChildRelation,
   DEFAULT_PRINT,
+  DECORATION_DENSITIES,
+  DecorationDensity,
   DECORATION_INKS,
   DECORATION_KINDS,
   DecorationInk,
@@ -182,6 +184,7 @@ const KNOWN = {
       'center',
       'partner',
       'withPartner',
+      'targetCouple',
       'tight',
       'cardGap',
       'lineGap',
@@ -227,6 +230,7 @@ const KNOWN = {
       'showDecorations',
       'decorations',
       'decorationInk',
+      'decorationDensity',
       'showHidden',
       'legendBox',
       'tiles',
@@ -455,6 +459,8 @@ class Reader {
     // Later in 1.9: nobody in the middle, the whole family on the page.
     if (boolAttr(el, 'wholeFamily', false)) print.centerId = null;
     else if (center) print.centerId = center;
+    const targetCouple = el.getAttribute('targetCouple')?.trim();
+    if (targetCouple && print.centerId === null) print.targetCoupleId = targetCouple;
     const partner = el.getAttribute('partner')?.trim();
     if (!boolAttr(el, 'withPartner', true)) print.partnerId = null;
     else if (partner) print.partnerId = partner;
@@ -581,6 +587,8 @@ class Reader {
     if (decorations) print.decorations = decorations;
     const ink = el.getAttribute('decorationInk') as DecorationInk | null;
     if (ink && ink !== 'light' && DECORATION_INKS.includes(ink)) print.decorationInk = ink;
+    const density = el.getAttribute('decorationDensity') as DecorationDensity | null;
+    if (density && density !== 'normal' && DECORATION_DENSITIES.includes(density)) print.decorationDensity = density;
     const tiles = el.getAttribute('tiles')?.trim();
     if (tiles) print.tiles = tiles;
     if (boolAttr(el, 'tilesBorderless', false)) print.tilesBorderless = true;

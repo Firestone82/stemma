@@ -372,16 +372,18 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
   const language = chartLanguage(input.language ?? input.doc.view.language);
   const now = input.now ?? new Date();
   const fullIndex = new TreeIndex(input.doc);
-  // Nobody in the middle (centerId null): the whole family, with no couple framed or lines coloured.
+  // Target-family printing selects the scope independently of the couple used for layout.
   const whole = settings.centerId === null && input.doc.people.length > 0;
-  const centerId = whole ? undefined : pickCenter(input.doc, fullIndex, settings);
-  const partnerId = centerId ? pickPartner(fullIndex, centerId, settings) : undefined;
+  const middle = whole ? undefined : pickCenter(input.doc, fullIndex, settings);
+  const partner = middle ? pickPartner(fullIndex, middle, settings) : undefined;
 
   const doc =
-    centerId || whole
-      ? scopeDocument(input.doc, fullIndex, scopeOptions(settings, centerId ?? '', partnerId, input.omit)).doc
+    middle || whole
+      ? scopeDocument(input.doc, fullIndex, scopeOptions(settings, middle ?? '', partner, input.omit)).doc
       : { ...input.doc, people: [], families: [] };
   const index = new TreeIndex(doc);
+  const target = whole && settings.targetCoupleId ? index.family(settings.targetCoupleId) : undefined;
+  const [centerId, partnerId] = target?.partners.length === 2 ? target.partners : [middle, partner];
   // Who the families are laid out around: the couple in the middle, or, for the whole family, the person the
   // shape of the tree gives (as on the chart), so that its longest line runs down the middle.
   const anchorId = centerId ?? chartAnchor(index);
@@ -875,7 +877,7 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
     settings.centerId === null && new Set(settings.families).size > 1
       ? new Set(doc.families.filter((f) => f.children.length).flatMap((f) => f.partners))
       : undefined;
-  const lowestChild = (id: string) => !!printedParents && !printedParents.has(id);
+  const lowestChild = (id: string) => !!printedParents && !printedParents.has(id) && !focusIds.has(id);
   const direct = (l: { childId: string; trunk: boolean }) =>
     lowestChild(l.childId) ? undefined : (lines.find((x) => x.of.has(l.childId))?.colour ?? (l.trunk ? palette.trunk : undefined));
   // Every stretch is drawn once, by the first line that runs along it: the direct lines first, so what they share with others is theirs.
@@ -991,12 +993,19 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
       const scale = Number(chartScale);
       const occupied = decorationObstacles(layout, frames, unionLabels, { x: Number(chartX), y: Number(chartY) }, scale, markScale, weight);
       const lettering = [titleRect, legendRect].filter((r): r is Rect => !!r);
-      ornaments = autoDecorations(border, occupied, lettering, settings.showFrame ? heritage.frameOrnaments(ctx) : [], {
-        count: layout.cards.length,
-        width: design.width * scale,
-      });
+      ornaments = autoDecorations(
+        border,
+        occupied,
+        lettering,
+        settings.showFrame ? heritage.frameOrnaments(ctx) : [],
+        {
+          count: layout.cards.length,
+          width: design.width * scale,
+        },
+        settings.decorationDensity,
+      );
     }
-    decorations = drawDecorations(ornaments, settings.decorationInk);
+    decorations = drawDecorations(ornaments, settings.decorationInk, !settings.decorations);
   }
   const body = [
     heritage.background(ctx, settings.showFrame),

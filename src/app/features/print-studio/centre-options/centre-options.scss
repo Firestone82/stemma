@@ -13,6 +13,19 @@
   justify-self: start;
 }
 
+.profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .btn {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

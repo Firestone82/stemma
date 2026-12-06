@@ -341,6 +341,7 @@
     <xs:attribute name="withPartner" type="xs:boolean" default="true"/>
     <!-- 1.9: nobody in the middle: the whole family on the page (center and partner are then left out). -->
     <xs:attribute name="wholeFamily" type="xs:boolean" default="false"/>
+    <xs:attribute name="targetCouple" type="t:Id"/>
     <!-- 1.9: selected target-family keys joined with |; | alone represents the empty surname. -->
     <xs:attribute name="families" type="xs:string"/>
     <!-- 1.9: families as close together as they go, with the least room between cards and lines. -->
@@ -425,6 +426,7 @@
     <xs:attribute name="decorations" type="xs:string"/>
     <!-- 1.9: how strongly the ornaments are drawn: light (when absent), medium or strong. -->
     <xs:attribute name="decorationInk" type="xs:string"/>
+    <xs:attribute name="decorationDensity" type="xs:string"/>
     <!-- 1.6: people hidden from prints are printed all the same. -->
     <xs:attribute name="showHidden" type="xs:boolean" default="false"/>
     <!-- 1.9: transgender people printed simply as their gender now (gender on person), without the original name. -->

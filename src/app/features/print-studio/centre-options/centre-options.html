@@ -3,6 +3,16 @@
 @if (model.wholeFamily()) {
   <span class="hint">{{ t('print.targetFamilyHint') }}</span>
   <div class="whole">
+    @if (familyProfiles().length) {
+      <div class="field" role="group" aria-labelledby="print-family-profiles">
+        <span class="field-label" id="print-family-profiles">{{ t('print.familyProfiles') }}</span>
+        <div class="profiles">
+          @for (profile of familyProfiles(); track profile.id) {
+            <button type="button" class="btn small" (click)="model.chooseFamilies(profile.families)">{{ profile.label }}</button>
+          }
+        </div>
+      </div>
+    }
     <div class="field">
       <label for="print-family">{{ t('print.familyAdd') }}</label>
       <stemma-search-select inputId="print-family" [options]="familyOptions()" [value]="null" (valueChange)="model.toggleFamily($event)" />
@@ -28,6 +38,15 @@
     @if (model.settings().families?.length) {
       <button type="button" class="btn small clear" (click)="model.clearFamilies()">{{ t('print.familyClear') }}</button>
     }
+    <div class="field">
+      <label for="print-target-couple">{{ t('print.targetCouple') }}</label>
+      <stemma-search-select
+        inputId="print-target-couple"
+        [options]="targetCoupleOptions()"
+        [value]="targetCouple() ?? ''"
+        (valueChange)="chooseTargetCouple($event)"
+      />
+    </div>
     <div class="field">
       <label for="print-member">{{ t('print.memberAdd') }}</label>
       <stemma-search-select inputId="print-member" [options]="memberOptions()" [value]="''" (valueChange)="addMember($event)" />

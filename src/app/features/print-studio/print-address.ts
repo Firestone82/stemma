@@ -1,4 +1,4 @@
-import { PrintSettings } from '../../core/model/types';
+import { DECORATION_DENSITIES, PrintSettings } from '../../core/model/types';
 
 /** The address of the print studio: the app's address with this after it, then the person and the settings (see printAddress). */
 export const PRINT_HASH = '#/print';
@@ -30,6 +30,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   paper: true,
   orientation: true,
   centerId: true,
+  targetCoupleId: true,
   partnerId: true,
   tight: true,
   cardGap: true,
@@ -62,6 +63,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   showDecorations: true,
   decorations: false,
   decorationInk: true,
+  decorationDensity: true,
   showHidden: true,
   legendBox: true,
   legendAnchor: true,
@@ -158,6 +160,8 @@ export function readPrintAddress(hash: string, defaults: PrintSettings): Partial
     const key = name === PERSON ? 'centerId' : name;
     if (!known.has(key) || name === 'centerId') continue;
     const value = key === 'centerId' ? text.trim() || null : read(text);
+    if (key === 'targetCoupleId' && typeof value !== 'string') continue;
+    if (key === 'decorationDensity' && !DECORATION_DENSITIES.some((density) => density === value)) continue;
     if (!fits(value, defaults[key as keyof PrintSettings])) continue;
     out[key] = value;
   }

@@ -236,9 +236,9 @@ describe('XML format', () => {
       expect(serializeTree(none)).toContain('decorations="none"');
       expect(roundTrip(none).print?.decorations).toEqual([]);
       expect(roundTrip({ ...doc, print: { ...doc.print, decorations: undefined } }).print?.decorations).toBeUndefined();
-      const strong = { ...doc, print: { ...doc.print, decorationInk: 'strong' as const } };
+      const strong = { ...doc, print: { ...doc.print, decorationInk: 'strong' as const, decorationDensity: 'dense' as const } };
       expect(serializeTree(strong)).toContain('decorationInk="strong"');
-      expect(roundTrip(strong).print?.decorationInk).toBe('strong');
+      expect(roundTrip(strong).print).toMatchObject({ decorationInk: 'strong', decorationDensity: 'dense' });
     });
 
     it('round-trips how the families of a print are arranged, written only where it is not as it comes', () => {

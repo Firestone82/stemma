@@ -57,15 +57,25 @@
   @if (s.decorations) {
     <button type="button" class="btn small" (click)="model.set({ decorations: undefined, showDecorations: true })">{{ t('print.decoration.reset') }}</button>
   }
-  @if (s.showDecorations) {
+  <div class="field decoration-ink">
+    <span class="field-label" id="print-decoration-ink">{{ t('print.decorationInk') }}</span>
+    <stemma-segmented
+      labelledBy="print-decoration-ink"
+      [compact]="true"
+      [options]="inks()"
+      [value]="s.decorationInk ?? 'light'"
+      (valueChange)="model.set({ decorationInk: $event === 'light' ? undefined : $event })"
+    />
+  </div>
+  @if (!s.decorations) {
     <div class="field decoration-ink">
-      <span class="field-label" id="print-decoration-ink">{{ t('print.decorationInk') }}</span>
+      <span class="field-label" id="print-decoration-density">{{ t('print.decorationDensity') }}</span>
       <stemma-segmented
-        labelledBy="print-decoration-ink"
+        labelledBy="print-decoration-density"
         [compact]="true"
-        [options]="inks()"
-        [value]="s.decorationInk ?? 'light'"
-        (valueChange)="model.set({ decorationInk: $event === 'light' ? undefined : $event })"
+        [options]="densities()"
+        [value]="s.decorationDensity ?? 'normal'"
+        (valueChange)="model.set({ decorationDensity: $event === 'normal' ? undefined : $event })"
       />
     </div>
   }

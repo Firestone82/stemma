@@ -1,4 +1,4 @@
-import { DecorationInk, DecorationKind, DecorationPlace } from '../model/types';
+import { DecorationDensity, DecorationInk, DecorationKind, DecorationPlace } from '../model/types';
 import { INK, MOTIFS, motifOf, rootSide } from './decoration-motifs';
 import { palette } from './heritage';
 import { Rect } from './poster-types';
@@ -23,6 +23,7 @@ export function autoDecorations(
   lettering: readonly Rect[],
   reserved: readonly Rect[],
   cards: { count: number; width: number },
+  density: DecorationDensity = 'normal',
 ): PlacedDecoration[] {
   const short = Math.min(border.w, border.h);
   if (short <= 0) return [];
@@ -70,19 +71,30 @@ export function autoDecorations(
   if (trail) placed.push(trail);
   const sprig = best('sprig', [0.3, 0.24, 0.19, 0.15, 0.12], (w, h, stop) => [{ box: foot(w, h, stop), flip: stop < 0.5 }]);
   if (sprig) placed.push(sprig);
-  return placed.length ? placed : sprays(border, occupied, lettering, cards);
+  if (density === 'sparse') return placed.length ? placed.slice(0, 1) : sprays(border, obstacles, [], cards, 1);
+  if (density === 'dense') {
+    const limit = placed.length ? 6 - placed.length : Math.min(10, 5 + Math.floor(cards.count / 24));
+    return [...placed, ...sprays(border, [...obstacles, ...placed], [], cards, limit, 0.14)];
+  }
+  return placed.length ? placed : sprays(border, obstacles, [], cards);
 }
 
 const SPRAY_LIMIT = 7;
 
 /** Small sprays in the gaps left by the chart and the lettering, the widest gaps first. */
-export function sprays(area: Rect, occupied: readonly Rect[], lettering: readonly Rect[], cards: { count: number; width: number }): PlacedDecoration[] {
+export function sprays(
+  area: Rect,
+  occupied: readonly Rect[],
+  lettering: readonly Rect[],
+  cards: { count: number; width: number },
+  limit = Math.min(SPRAY_LIMIT, 2 + Math.floor(cards.count / 24)),
+  spacing = 0.24,
+): PlacedDecoration[] {
   const short = Math.min(area.w, area.h);
   const gap = short * 0.012;
   const minVisible = short * 0.017;
   const minRadius = short * 0.032;
   const maxRadius = Math.min(short * 0.072, Math.max(short * 0.028, cards.width * 0.86));
-  const limit = Math.min(SPRAY_LIMIT, 2 + Math.floor(cards.count / 24));
   const columns = Math.min(48, Math.ceil((area.w / short) * 18));
   const rows = Math.min(48, Math.ceil((area.h / short) * 18));
   const candidates: { x: number; y: number; radius: number }[] = [];
@@ -105,7 +117,7 @@ export function sprays(area: Rect, occupied: readonly Rect[], lettering: readonl
   for (const at of first.radius < minRadius ? [] : candidates) {
     if (at.radius < minRadius || chosen.length === limit) break;
     // A different pocket rather than another spray next to the first one in a wide gap.
-    if (chosen.some((other) => Math.hypot(at.x - other.x, at.y - other.y) < Math.max(short * 0.24, Math.min(short * 0.34, other.radius)))) continue;
+    if (chosen.some((other) => Math.hypot(at.x - other.x, at.y - other.y) < Math.max(short * spacing, Math.min(short * 0.34, other.radius)))) continue;
     chosen.push({ ...at, radius: Math.min(at.radius, maxRadius * 0.84) });
   }
   const motif = MOTIFS.spray;
@@ -163,7 +175,7 @@ export function decorationPlaces(list: readonly PlacedDecoration[], page: { w: n
 }
 
 /** The ornaments drawn, behind the chart; each marked with its place in the list, for the print studio to find. */
-export function drawDecorations(list: readonly PlacedDecoration[], ink: DecorationInk = 'light'): string {
+export function drawDecorations(list: readonly PlacedDecoration[], ink: DecorationInk = 'light', automatic = false): string {
   const weight = INK[ink];
   return list
     .map((d, i) => {
@@ -180,12 +192,14 @@ export function drawDecorations(list: readonly PlacedDecoration[], ink: Decorati
           stroke: palette.muted,
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
-          opacity: n(motif.opacity * weight.opacity),
+          opacity: n(Math.max(automatic ? 0.55 : 0, motif.opacity * weight.opacity)),
           'pointer-events': 'none',
           'aria-hidden': 'true',
         },
         // Every line of the drawing heavier or lighter by the strength asked for.
-        motif.draw(d.w / k).replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${n(Number(w) * weight.stroke)}"`),
+        motif
+          .draw(d.w / k)
+          .replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${n(Math.max(Number(w), automatic ? 1.15 / k : 0) * weight.stroke)}"`),
       );
     })
     .join('');

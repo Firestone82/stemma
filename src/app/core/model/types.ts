@@ -273,6 +273,8 @@ export interface PrintSettings extends CardSettings {
   orientation: Orientation;
   /** The person the page is drawn around. The home person when not set; null for nobody, the whole family on the page. */
   centerId?: string | null;
+  /** The couple the target-family print is arranged around, by family id. */
+  targetCoupleId?: string;
   /** Their partner beside them. Chosen automatically when undefined; null for nobody. */
   partnerId?: string | null;
   /** Families as close together as they go, with the least room between cards and lines: bigger cards, a busier page. */
@@ -356,6 +358,8 @@ export interface PrintSettings extends CardSettings {
   decorations?: readonly DecorationPlace[];
   /** How strongly the ornaments are drawn: their lines heavier and darker. Light when not set. */
   decorationInk?: DecorationInk;
+  /** How many ornaments the page places automatically. */
+  decorationDensity?: DecorationDensity;
   /** People hidden from prints are printed all the same. */
   showHidden: boolean;
   /**
@@ -486,6 +490,9 @@ export type DecorationKind =
   | 'rose'
   | 'blossom'
   | 'frond';
+
+export const DECORATION_DENSITIES = ['sparse', 'normal', 'dense'] as const;
+export type DecorationDensity = (typeof DECORATION_DENSITIES)[number];
 
 /** How strongly the ornaments are drawn (see PrintSettings.decorationInk). */
 export type DecorationInk = 'light' | 'medium' | 'strong';

@@ -815,6 +815,21 @@ describe('the printed page', () => {
     expect(en.join()).not.toMatch(/ová/);
   });
 
+  it('lays out the same target families around the selected couple and highlights their ancestry', () => {
+    const doc = sampleDocument();
+    const settings = { centerId: null, families: familyChoices(doc, new TreeIndex(doc)).map((family) => family.key) } as const;
+    const couple = doc.families.find((family) => family.partners.includes('I11') && family.partners.includes('I15'))!;
+    const original = render(doc, settings);
+    const focused = render(doc, { ...settings, targetCoupleId: couple.id });
+    expect([...focused.shown].sort()).toEqual([...original.shown].sort());
+    expect(focused.anchorId).toBe(couple.partners[0]);
+    expect(focused.partnerId).toBe(couple.partners[1]);
+    expect(focused.svg).toContain('class="focus-frame"');
+    const svg = new DOMParser().parseFromString(focused.svg, 'image/svg+xml');
+    expect(svg.querySelector('[data-child="I11"]')?.getAttribute('stroke')).toBe(palette.male);
+    expect(svg.querySelector('[data-child="I15"]')?.getAttribute('stroke')).toBe(palette.female);
+  });
+
   it('keeps the lowest children’s lines plain when printing multiple target families', () => {
     const b = new DocBuilder();
     b.person('G', 'George', 'Smith', 'male');

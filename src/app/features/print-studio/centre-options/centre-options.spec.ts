@@ -10,6 +10,28 @@ import { CentreOptions } from './centre-options';
 const settings = (patch: Partial<PrintSettings>): PrintSettings => ({ ...DEFAULT_PRINT, ...patch });
 
 describe('CentreOptions', () => {
+  it('restores a saved multi-family print from the profile picker in one selection', async () => {
+    TestBed.inject(I18n).setLanguage('en');
+    const store = TestBed.inject(TreeStore);
+    const model = TestBed.inject(PrintModel);
+    store.load(sampleDocument());
+    const [first, second] = model.familyChoices().filter((family) => family.key);
+    const families = [first.key, second.key];
+    store.load(savePrintFor(store.doc(), settings({ centerId: null, families, paper: 'A2', added: ['I1'] })));
+    model.chooseMiddle('');
+
+    const fixture = TestBed.createComponent(CentreOptions);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const profile = el.querySelector<HTMLButtonElement>('[aria-labelledby="print-family-profiles"] button')!;
+    expect(profile.textContent?.trim()).toBe(`${first.label} & ${second.label}`);
+    profile.click();
+    await fixture.whenStable();
+
+    expect(model.settings()).toMatchObject({ families, paper: 'A2', added: ['I1'] });
+    expect(el.querySelectorAll('.chips[aria-label="Families"] .chip')).toHaveLength(2);
+  });
+
   it('marks people, partners and the whole family that have print settings saved', async () => {
     TestBed.inject(I18n).setLanguage('en');
     const store = TestBed.inject(TreeStore);

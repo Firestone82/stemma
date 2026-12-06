@@ -206,6 +206,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['orientation', p.orientation],
     ['center', p.centerId ?? undefined],
     ['wholeFamily', p.centerId === null ? true : undefined],
+    ['targetCouple', p.centerId === null ? p.targetCoupleId : undefined],
     ['partner', p.partnerId ?? undefined],
     ['withPartner', p.partnerId === null ? false : undefined],
     ['ancestors', reach(p.ancestors)],
@@ -295,6 +296,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['legendGap', p.legendGap !== undefined ? String(Math.round(p.legendGap * 100) / 100) : undefined],
     ['decorations', p.decorations ? writeDecorations(p.decorations) : undefined],
     ['decorationInk', p.decorationInk && p.decorationInk !== 'light' ? p.decorationInk : undefined],
+    ['decorationDensity', p.decorationDensity === 'normal' ? undefined : p.decorationDensity],
     ['legendBox', p.legendBox ? [p.legendBox.x, p.legendBox.y, p.legendBox.w, p.legendBox.h].map((v) => Number(v.toFixed(4))).join(' ') : undefined],
     ...extAttrs(p.ext),
   ];

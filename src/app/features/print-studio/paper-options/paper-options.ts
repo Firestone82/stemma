@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DECORATION_INKS, DecorationInk, Orientation } from '../../../core/model/types';
+import { DECORATION_DENSITIES, DECORATION_INKS, DecorationDensity, DecorationInk, Orientation } from '../../../core/model/types';
 import { FIT_PAPER, PAPERS, PX_PER_MM } from '../../../core/poster/paper';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
@@ -28,6 +28,10 @@ export class PaperOptions {
   protected readonly t = this.i18n.t;
 
   protected readonly inks = computed<SegmentOption<DecorationInk>[]>(() => DECORATION_INKS.map((value) => ({ value, label: this.t(INK_LABELS[value]) })));
+
+  protected readonly densities = computed<SegmentOption<DecorationDensity>[]>(() =>
+    DECORATION_DENSITIES.map((value) => ({ value, label: this.t(`print.decorationDensity.${value}`) })),
+  );
 
   protected readonly papers = PAPERS;
   protected readonly fitPaper = FIT_PAPER;
