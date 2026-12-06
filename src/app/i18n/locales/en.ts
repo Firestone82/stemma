@@ -823,6 +823,8 @@ export const en = {
   'print.unionText': 'Relationship in words',
   'print.titleBox.hint': 'Title: drag to move',
   'print.titleBox.reset': 'Put the title back',
+  'print.menu.holder': 'Unknown parents',
+  'print.menu.holderNote': 'Drag it to move it. It also follows its children when they are moved.',
   'print.menu.unmove': 'Put this card back in its place',
   'print.bentLines': { one: '{count} line led by hand', other: '{count} lines led by hand' },
   'print.unbendAll': 'Let the layout lead them',

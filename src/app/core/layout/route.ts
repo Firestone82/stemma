@@ -218,7 +218,8 @@ export function route(
   /** Where a route may begin, by node: the line drawn from the start up to there. */
   const begins = new Map<number, Pt[]>();
   if (fromStart && start.i >= 0 && start.j >= 0) {
-    begins.set(start.j * nx + start.i, [from]);
+    // Down out of the start to its node: where the route turns there at once, the stretch down is still drawn.
+    begins.set(start.j * nx + start.i, [from, a]);
     best[state(start.i, start.j, DOWN)] = 0;
     heap.push(0, state(start.i, start.j, DOWN));
   }

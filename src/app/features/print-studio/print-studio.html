@@ -95,32 +95,40 @@
 
 @if (menu(); as m) {
   <stemma-context-menu [x]="m.x" [y]="m.y" [heading]="m.name" (closed)="menu.set(null)">
-    @if (model.hasPartnerShown(m.id)) {
-      <button type="button" class="menu-item" role="menuitem" (click)="flip()"><stemma-icon name="swap" />{{ t('print.menu.flip') }}</button>
-    }
-    @if (menuMoved()) {
-      <button type="button" class="menu-item" role="menuitem" (click)="unmove()">{{ t('print.menu.unmove') }}</button>
-    }
-    @if (menuAdd(); as choices) {
-      @if (choices.length) {
-        <p class="menu-label">{{ t('print.menu.add') }}</p>
-        @for (c of choices; track c.what) {
-          <button type="button" class="menu-item" role="menuitem" (click)="add(c.what)">
-            <stemma-icon name="people" />{{ t(c.label) }}<span class="shortcut">{{ c.count }}</span>
-          </button>
-        }
-        <div class="menu-sep" role="separator"></div>
+    @if (menuHolder()) {
+      @if (menuMoved()) {
+        <button type="button" class="menu-item" role="menuitem" (click)="unmove()">{{ t('print.menu.unmove') }}</button>
+      } @else {
+        <p class="menu-note">{{ t('print.menu.holderNote') }}</p>
       }
-    }
-    @if (m.id !== model.centerId()) {
-      <button type="button" class="menu-item" role="menuitem" (click)="hide(m.id)"><stemma-icon name="noPrint" />{{ t('print.menu.hide') }}</button>
     } @else {
-      <p class="menu-note">{{ t('print.menu.centre') }}</p>
-    }
-    @if (menuOthers(); as count) {
-      <button type="button" class="menu-item" role="menuitem" (click)="hideSelected()">
-        <stemma-icon name="noPrint" />{{ t('print.menu.hideSelected', { count }) }}
-      </button>
+      @if (model.hasPartnerShown(m.id)) {
+        <button type="button" class="menu-item" role="menuitem" (click)="flip()"><stemma-icon name="swap" />{{ t('print.menu.flip') }}</button>
+      }
+      @if (menuMoved()) {
+        <button type="button" class="menu-item" role="menuitem" (click)="unmove()">{{ t('print.menu.unmove') }}</button>
+      }
+      @if (menuAdd(); as choices) {
+        @if (choices.length) {
+          <p class="menu-label">{{ t('print.menu.add') }}</p>
+          @for (c of choices; track c.what) {
+            <button type="button" class="menu-item" role="menuitem" (click)="add(c.what)">
+              <stemma-icon name="people" />{{ t(c.label) }}<span class="shortcut">{{ c.count }}</span>
+            </button>
+          }
+          <div class="menu-sep" role="separator"></div>
+        }
+      }
+      @if (m.id !== model.centerId()) {
+        <button type="button" class="menu-item" role="menuitem" (click)="hide(m.id)"><stemma-icon name="noPrint" />{{ t('print.menu.hide') }}</button>
+      } @else {
+        <p class="menu-note">{{ t('print.menu.centre') }}</p>
+      }
+      @if (menuOthers(); as count) {
+        <button type="button" class="menu-item" role="menuitem" (click)="hideSelected()">
+          <stemma-icon name="noPrint" />{{ t('print.menu.hideSelected', { count }) }}
+        </button>
+      }
     }
   </stemma-context-menu>
 }

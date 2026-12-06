@@ -846,6 +846,8 @@ export const cs: Catalogue = {
   'print.unionText': 'Vztah slovy',
   'print.titleBox.hint': 'Nadpis: tažením přesunete',
   'print.titleBox.reset': 'Vrátit nadpis zpět',
+  'print.menu.holder': 'Neznámí rodiče',
+  'print.menu.holderNote': 'Přetažením ji přesunete. Posouvá se i s dětmi, když je přesunete.',
   'print.menu.unmove': 'Vrátit kartu na své místo',
   'print.bentLines': { one: '{count} čára vedená ručně', few: '{count} čáry vedené ručně', other: '{count} čar vedených ručně' },
   'print.unbendAll': 'Vést je znovu automaticky',

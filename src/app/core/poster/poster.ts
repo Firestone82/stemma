@@ -24,7 +24,7 @@ import { Fitted, Room, fitLayoutSteps, fitShapesSteps, place } from '../layout/f
 import { Steps, finish } from '../layout/steps';
 import { RELATION_DASH, roundedPath, sharedPaths } from '../layout/lines';
 import { spreadGaps } from '../layout/gaps';
-import { applyBends, applyEnds, applyMoves } from '../layout/moves';
+import { applyBends, applyEnds, applyMoves, holderKey } from '../layout/moves';
 import { LAYOUT, LayoutCard, LayoutOptions, LayoutResult, Pt, TIGHT_LAYOUT } from '../layout/types';
 import { unionMark } from '../layout/union-marks';
 import { diedAtBirth } from '../model/completeness';
@@ -913,11 +913,14 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
       );
     }
   }
+  // Each in a group like a card's, known by holderKey: the print studio moves it as it moves cards.
   for (const h of layout.placeholders) {
-    chartSvg +=
+    chartSvg += el(
+      'g',
+      { class: 'card holder', 'data-person': holderKey(h.familyId), transform: `translate(${n(h.x)},${n(h.y)})` },
       el('rect', {
-        x: h.x,
-        y: h.y,
+        x: 0,
+        y: 0,
         width: h.w,
         height: h.h,
         rx: design.radius,
@@ -926,8 +929,8 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
         stroke: palette.cardEdge,
         'stroke-width': 0.9,
         'stroke-dasharray': UNKNOWN_DASH,
-      }) +
-      el('text', { x: h.x + h.w / 2, y: h.y + h.h / 2 + 7, 'text-anchor': 'middle', ...fontAttrs({ ...design.given, size: 22 }), fill: palette.faint }, '?');
+      }) + el('text', { x: h.w / 2, y: h.h / 2 + 7, 'text-anchor': 'middle', ...fontAttrs({ ...design.given, size: 22 }), fill: palette.faint }, '?'),
+    );
   }
   for (const c of layout.cards) chartSvg += drawCard(draw, c);
 
