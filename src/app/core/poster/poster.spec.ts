@@ -790,6 +790,27 @@ describe('the printed page', () => {
     expect(apart.people).toBe(plain.people);
   });
 
+  it('names each family the way its men write it, even when only its women are printed', () => {
+    const b = new DocBuilder();
+    b.person('E', 'Eva', 'Gawronová', 'female');
+    b.person('J', 'Jana', 'Gawronová', 'female');
+    b.person('F', 'Karel', 'Svoboda', 'male');
+    b.person('M', 'Marie', 'Svobodová', 'female');
+    b.person('L', 'Lucie', 'Svobodová', 'female');
+    b.person('H', 'Hana', 'Svobodová', 'female');
+    b.family('F1', ['E'], ['J']);
+    b.family('F2', ['F'], ['M', 'L', 'H']);
+    const doc = b.build();
+    const names = (svg: string) => [...svg.slice(svg.indexOf('<g class="pp-legend">')).matchAll(/>([^<>]+)<\/text>/g)].map((m) => m[1]);
+    const page = { paper: 'A4', orientation: 'landscape', centerId: null } as const;
+    // Gawronová gives Gawron; the Svobodas are named after their father, though he is left out of the print.
+    const cs = names(render(doc, page, { language: 'cs', omit: new Set(['F']) }).svg);
+    expect(cs).toEqual(expect.arrayContaining(['Gawron', 'Svoboda']));
+    expect(cs.join()).not.toMatch(/ová/);
+    // A language whose surnames do not change with sex leaves them as they are written.
+    expect(names(render(doc, page, { language: 'en', omit: new Set(['F']) }).svg)).toEqual(expect.arrayContaining(['Gawronová', 'Svoboda']));
+  });
+
   it('leaves the title, the family names and the frame out when switched off', () => {
     const doc = sampleDocument();
     const bare = render(doc, { showTitle: false, showLegend: false, showFrame: false });
