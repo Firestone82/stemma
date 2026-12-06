@@ -467,6 +467,23 @@ describe('the printed page', () => {
     expect(footRight.cardMm).toEqual(middle.cardMm);
   });
 
+  it('runs the heading over the family names across their whole box unless a width is set, its end dots on the box edges', () => {
+    const doc = sampleDocument();
+    const page = { paper: 'A3', orientation: 'landscape', legendSize: 0.6, legendHeading: true, legendBox: { x: 0.05, y: 0.3, w: 0.6, h: 0.6 } } as const;
+    /** The x of the dots at the ends of the heading's rule. */
+    const dots = (svg: string) =>
+      [...svg.slice(svg.indexOf('<g class="pp-legend">')).matchAll(/<circle cx="([\d.]+)" cy="[\d.]+" r="[\d.]+"/g)].map((m) => Number(m[1])).slice(0, 2);
+    const auto = render(doc, page);
+    const box = auto.legend!;
+    const [left, right] = dots(auto.svg);
+    expect(left).toBeCloseTo(box.x * auto.width, 0);
+    expect(right).toBeCloseTo((box.x + box.w) * auto.width, 0);
+    // A width set by hand: so wide, dot middle to dot middle.
+    const set = render(doc, { ...page, legendHeadWidth: 5 });
+    const [l, r] = dots(set.svg);
+    expect(r - l).toBeCloseTo(50 * PX_PER_MM, 0);
+  });
+
   it('puts the family names held at the top under the title where the two would meet, so far apart as asked', () => {
     const doc = sampleDocument();
     const page = { paper: 'A3', orientation: 'landscape', showFrame: false, legendSize: 0.5, titleAnchor: 'top-right', legendAnchor: 'top-right' } as const;
