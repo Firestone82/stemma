@@ -9,7 +9,7 @@ import { SearchOption, SearchSelect } from './search-select';
 class Host {
   readonly options: SearchOption[] = [
     { id: 'a', label: 'Anna Nováková', detail: '1950–2010' },
-    { id: 'b', label: 'Bruno Novák' },
+    { id: 'b', label: 'Bruno Novák', mark: { icon: 'printer', label: 'Saved' } },
     { id: 'c', label: 'Čeněk Dvořák' },
   ];
   readonly value = signal('b');
@@ -59,5 +59,16 @@ describe('SearchSelect', () => {
     await fixture.whenStable();
     expect(el.querySelector('.popover')).toBeNull();
     expect(fixture.componentInstance.value()).toBe('b');
+  });
+
+  it('shows the mark of an option beside its name, in the list and on the chosen one', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('button#who .mark')?.getAttribute('aria-label')).toBe('Saved');
+    el.querySelector<HTMLButtonElement>('button#who')!.click();
+    await fixture.whenStable();
+    const marks = [...el.querySelectorAll('li[role="option"]')].map((li) => !!li.querySelector('.mark'));
+    expect(marks).toEqual([false, true, false]);
   });
 });

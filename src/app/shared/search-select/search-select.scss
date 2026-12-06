@@ -115,3 +115,10 @@ li[role='option'] {
   color: var(--ink-3);
   font-size: var(--text-sm);
 }
+
+/* The option's symbol, such as saved settings: small and quiet, right after the name. */
+.mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-2);
+}

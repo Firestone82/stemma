@@ -811,6 +811,7 @@ export const en = {
   'print.saveHintWhole': 'Ctrl+S saves these settings for the whole family, in the file; choosing the whole family again brings them back.',
   'print.nobody': 'Nobody',
   'print.swap': 'Swap the two',
+  'print.hasSaved': 'Print settings saved',
   'print.saveFor': 'Save for {name}',
   'print.saveHint': 'Ctrl+S saves these settings for the couple, in the file; choosing either partner brings them back.',
   'print.savedFor': 'Saved for {name}.',

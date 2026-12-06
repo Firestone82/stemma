@@ -8,6 +8,8 @@ export interface SearchOption {
   label: string;
   /** Shown after the label, smaller: dates, a relationship. */
   detail?: string;
+  /** A small symbol after the label that sets the option apart (such as saved settings), with what it means. */
+  mark?: { icon: string; label: string };
 }
 
 let nextId = 0;

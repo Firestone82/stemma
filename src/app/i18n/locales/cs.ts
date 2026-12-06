@@ -834,6 +834,7 @@ export const cs: Catalogue = {
   'print.saveHintWhole': 'Ctrl+S uloží nastavení pro celou rodinu i do souboru; když znovu vyberete celou rodinu, vrátí se.',
   'print.nobody': 'Nikdo',
   'print.swap': 'Prohodit je',
+  'print.hasSaved': 'Nastavení tisku uloženo',
   'print.saveFor': 'Uložit pro: {name}',
   'print.saveHint': 'Ctrl+S uloží nastavení pro pár i do souboru; vyberete-li doprostřed kteréhokoli z partnerů, vrátí se.',
   'print.savedFor': 'Uloženo pro: {name}.',
