@@ -29,9 +29,19 @@ export class PaperOptions {
 
   protected readonly inks = computed<SegmentOption<DecorationInk>[]>(() => DECORATION_INKS.map((value) => ({ value, label: this.t(INK_LABELS[value]) })));
 
-  protected readonly densities = computed<SegmentOption<DecorationDensity>[]>(() =>
-    DECORATION_DENSITIES.map((value) => ({ value, label: this.t(`print.decorationDensity.${value}`) })),
-  );
+  protected readonly densities = computed<SegmentOption<DecorationDensity | 'off'>[]>(() => [
+    { value: 'off', label: this.t('print.decorationDensity.off') },
+    ...DECORATION_DENSITIES.map((value) => ({ value, label: this.t(`print.decorationDensity.${value}`) })),
+  ]);
+
+  protected readonly density = computed<DecorationDensity | 'off'>(() => {
+    const settings = this.model.settings();
+    return settings.showDecorations ? (settings.decorationDensity ?? 'normal') : 'off';
+  });
+
+  protected setDensity(density: DecorationDensity | 'off'): void {
+    this.model.set({ showDecorations: density !== 'off', decorationDensity: density === 'off' || density === 'normal' ? undefined : density });
+  }
 
   protected readonly papers = PAPERS;
   protected readonly fitPaper = FIT_PAPER;

@@ -9,8 +9,21 @@
   margin-top: 6px;
 }
 
-.clear {
-  justify-self: start;
+.picker-row {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+
+  stemma-search-select {
+    display: grid;
+  }
+
+  .clear {
+    max-width: 46cqw;
+    padding-inline: 8px;
+    white-space: normal;
+  }
 }
 
 .profiles {

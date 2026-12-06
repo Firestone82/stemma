@@ -150,6 +150,14 @@ describe('poster decorations', () => {
     expect(bough.x + bough.w).toBeCloseTo(580);
   });
 
+  it('fits a wide ornament to a narrow page and keeps its proportions and border contact', () => {
+    const border = { x: 20, y: 20, w: 160, h: 360 };
+    const [trail] = placeDecorations([{ kind: 'trail', x: 0, y: 0, size: 0.5, rooted: true }], { w: 200, h: 400 }, border);
+    expect(trail.w).toBeCloseTo(border.w);
+    expect(trail.w / trail.h).toBeCloseTo(MOTIFS.trail.w / MOTIFS.trail.h);
+    expect(trail.y + trail.h).toBeCloseTo(border.y + border.h);
+  });
+
   it('draws line work only, mirrored where asked, each marked with its place in the list', () => {
     const svg = drawDecorations([
       { kind: 'trail', x: 10, y: 20, w: 274, h: 66, flip: true, rooted: true },

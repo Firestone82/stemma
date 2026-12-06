@@ -71,6 +71,7 @@ function pull(box: SnapBox, others: readonly SnapBox[], opts: SnapOptions, axis:
   const here = pos(box);
   const reach = across ? opts.reach.x : opts.reach.y;
   const candidates: Pull[] = [];
+  const touching: Pull[] = [];
   // A line down (or across) the page at `v`, as long as the two boxes reach.
   const lineAt = (v: number, o: SnapBox, b: SnapBox): SnapLine => {
     const from = Math.min(across ? o.y : o.x, across ? b.y : b.x);
@@ -106,7 +107,11 @@ function pull(box: SnapBox, others: readonly SnapBox[], opts: SnapOptions, axis:
     ] as const) {
       if (Math.abs(at - here) < reach) {
         const moved = across ? { ...box, x: at } : { ...box, y: at };
-        candidates.push({ at, lines: [lineAt(v, o, moved)], gaps: [] });
+        const candidate = { at, lines: [lineAt(v, o, moved)], gaps: [] };
+        candidates.push(candidate);
+        if (side(box, o) && (at === pos(o) - len(box) || at === pos(o) + len(o)) && Math.abs(at - here) < reach / 3) {
+          touching.push(candidate);
+        }
       }
     }
     if (!side(box, o)) continue;
@@ -119,7 +124,7 @@ function pull(box: SnapBox, others: readonly SnapBox[], opts: SnapOptions, axis:
       }
     }
   }
-  const best = candidates.sort((a, b) => Math.abs(a.at - here) - Math.abs(b.at - here))[0];
+  const best = (touching.length ? touching : candidates).sort((a, b) => Math.abs(a.at - here) - Math.abs(b.at - here))[0];
   if (!best) return undefined;
   // Every edge and gap that meets at the same place is shown.
   const same = candidates.filter((c) => Math.abs(c.at - best.at) < 1e-6);

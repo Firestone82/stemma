@@ -135,8 +135,9 @@ export function placeDecorations(list: readonly DecorationPlace[], page: { w: nu
   const short = Math.min(page.w, page.h);
   return list.map((d) => {
     const motif = motifOf(d);
-    const h = d.size * short;
-    const w = Math.min(border.w, (motif.w / motif.h) * h * stretchOf(d));
+    const aspect = (motif.w / motif.h) * stretchOf(d);
+    const h = Math.min(d.size * short, border.h, border.w / aspect);
+    const w = aspect * h;
     const out: PlacedDecoration = { kind: d.kind, variant: d.variant, x: d.x * page.w, y: d.y * page.h, w, h, flip: !!d.flip, rooted: !!d.rooted };
     // Inside the border, whatever paper it was placed on: nothing reaches past the frame onto the edge of the paper.
     const inside = { ...out, x: Math.min(border.x + border.w - w, Math.max(border.x, out.x)), y: Math.min(border.y + border.h - h, Math.max(border.y, out.y)) };

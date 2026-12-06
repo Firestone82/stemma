@@ -28,7 +28,8 @@ const NEW_SIZE: Readonly<Record<DecorationKind, number>> = {
   frond: 0.08,
 };
 /** How far the widest new ornament reaches from its middle, as a share of the page's shorter side. */
-const ADD_REACH = Math.max(...DECORATION_KINDS.flatMap((k) => VARIANTS[k].map((m) => (NEW_SIZE[k] * m.w) / m.h / 2)));
+const MAX_NEW_SPAN = 0.32;
+const ADD_REACH = MAX_NEW_SPAN / 2;
 /** How wide the add menu is on the screen. */
 const MENU_WIDTH = 280;
 /** How near the border (a share of the page's shorter side) a new ornament that can grow out of it is put onto it. */
@@ -204,25 +205,26 @@ export class DecorationMenu {
     const poster = this.model.poster();
     if (!at || !poster) return null;
     const short = Math.min(poster.width, poster.height);
-    const size = NEW_SIZE[kind];
     const motif = motifOf({ kind, variant });
-    const h = (size * short) / poster.height;
-    const w = ((motif.w / motif.h) * size * short) / poster.width;
     const border = poster.border;
-    const near = (gap: number, across: number) => Math.abs(gap) * across < NEW_ROOT_SNAP * short;
+    const aspect = motif.w / motif.h;
+    const size = Math.min(NEW_SIZE[kind], MAX_NEW_SPAN / Math.max(1, aspect), (border.w * poster.width) / (short * aspect), (border.h * poster.height) / short);
+    const h = (size * short) / poster.height;
+    const w = (aspect * size * short) / poster.width;
+    const near = (gap: number, across: number) => gap * across < NEW_ROOT_SNAP * short;
     const place: DecorationBox = { kind, x: at.x - w / 2, y: at.y - h / 2, size, w, h };
     if (variant) place.variant = variant;
     if (motif.root === 'left') {
       // A bough grows from whichever side of the page is nearer.
       const right = at.x > border.x + border.w / 2;
       if (right) place.flip = true;
-      if (near(right ? border.x + border.w - at.x : at.x - border.x, poster.width)) place.rooted = true;
+      if (near(right ? border.x + border.w - (place.x + w) : place.x - border.x, poster.width)) place.rooted = true;
     } else if (motif.root === 'top') {
-      if (near(at.y - border.y, poster.height)) place.rooted = true;
+      if (near(place.y - border.y, poster.height)) place.rooted = true;
     } else if (motif.root === 'bottom') {
       // Lean in towards the middle of the page.
       if (kind === 'sprig' || kind === 'fern' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
-      if (near(border.y + border.h - at.y, poster.height)) place.rooted = true;
+      if (near(border.y + border.h - (place.y + h), poster.height)) place.rooted = true;
     }
     const inside: DecorationBox = {
       ...place,

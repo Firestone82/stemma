@@ -19,6 +19,13 @@ describe('lining an ornament up while it is moved', () => {
     expect(s.gaps[0].x2).toBeCloseTo(0.35);
   });
 
+  it('lets ornaments touch when dragged very close to a neighbouring edge', () => {
+    const other = { x: 0.2, y: 0.2, w: 0.1, h: 0.1 };
+    const s = snapBox({ x: 0.305, y: 0.25, w: 0.1, h: 0.1 }, [other], { ...opts, gap: { x: 0.008, y: 0.008 } });
+    expect(s.x).toBeCloseTo(other.x + other.w);
+    expect(s.gaps).toHaveLength(0);
+  });
+
   it('matches a gap already between two boxes, and shows both', () => {
     const a = { x: 0.1, y: 0.5, w: 0.1, h: 0.1 };
     const b = { x: 0.28, y: 0.5, w: 0.1, h: 0.1 };

@@ -1,7 +1,6 @@
 <h3 id="print-g-middle">{{ t('print.middle') }}</h3>
 <stemma-segmented labelledBy="print-g-middle" [options]="modes()" [value]="model.wholeFamily()" (valueChange)="setWhole($event)" />
 @if (model.wholeFamily()) {
-  <span class="hint">{{ t('print.targetFamilyHint') }}</span>
   <div class="whole">
     @if (familyProfiles().length) {
       <div class="field" role="group" aria-labelledby="print-family-profiles">
@@ -15,7 +14,12 @@
     }
     <div class="field">
       <label for="print-family">{{ t('print.familyAdd') }}</label>
-      <stemma-search-select inputId="print-family" [options]="familyOptions()" [value]="null" (valueChange)="model.toggleFamily($event)" />
+      <div class="picker-row">
+        <stemma-search-select inputId="print-family" [options]="familyOptions()" [value]="null" (valueChange)="model.toggleFamily($event)" />
+        @if (model.settings().families?.length) {
+          <button type="button" class="btn clear" (click)="model.clearFamilies()">{{ t('print.familyClear') }}</button>
+        }
+      </div>
     </div>
     <ul class="chips" [attr.aria-label]="t('print.families')">
       @for (f of model.chosenFamilies(); track f.key) {
@@ -35,21 +39,14 @@
         <li class="hint">{{ t('print.familiesAll') }}</li>
       }
     </ul>
-    @if (model.settings().families?.length) {
-      <button type="button" class="btn small clear" (click)="model.clearFamilies()">{{ t('print.familyClear') }}</button>
-    }
-    <div class="field">
-      <label for="print-target-couple">{{ t('print.targetCouple') }}</label>
-      <stemma-search-select
-        inputId="print-target-couple"
-        [options]="targetCoupleOptions()"
-        [value]="targetCouple() ?? ''"
-        (valueChange)="chooseTargetCouple($event)"
-      />
-    </div>
     <div class="field">
       <label for="print-member">{{ t('print.memberAdd') }}</label>
-      <stemma-search-select inputId="print-member" [options]="memberOptions()" [value]="''" (valueChange)="addMember($event)" />
+      <div class="picker-row">
+        <stemma-search-select inputId="print-member" [options]="memberOptions()" [value]="''" (valueChange)="addMember($event)" />
+        @if (model.addedPeople().length) {
+          <button type="button" class="btn clear" (click)="model.clearAdded()">{{ t('print.memberClear') }}</button>
+        }
+      </div>
     </div>
     @if (model.addedPeople().length) {
       <ul class="chips" [attr.aria-label]="t('print.members')">
@@ -62,8 +59,16 @@
           </li>
         }
       </ul>
-      <button type="button" class="btn small clear" (click)="model.clearAdded()">{{ t('print.memberClear') }}</button>
     }
+    <div class="field">
+      <label for="print-target-couple">{{ t('print.targetCouple') }}</label>
+      <stemma-search-select
+        inputId="print-target-couple"
+        [options]="targetCoupleOptions()"
+        [value]="targetCouple() ?? ''"
+        (valueChange)="chooseTargetCouple($event)"
+      />
+    </div>
   </div>
 } @else {
   <div class="couple">
@@ -155,7 +160,6 @@
 @if (layouts().length) {
   <div class="studio-part" role="group" aria-labelledby="print-g-layouts">
     <h4 id="print-g-layouts">{{ t('print.layouts') }}</h4>
-    <span class="hint">{{ t('print.layoutsHint') }}</span>
     <div class="layouts">
       @for (l of layouts(); track l.i) {
         <button type="button" class="btn small" [class.chosen]="l.on" [attr.aria-pressed]="l.on" (click)="pick(l.i)">

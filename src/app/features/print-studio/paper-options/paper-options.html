@@ -49,13 +49,18 @@
 </div>
 <div class="studio-part" role="group" aria-labelledby="print-g-decorations">
   <h4 id="print-g-decorations">{{ t('print.showDecorations') }}</h4>
-  <div class="studio-option">
-    <stemma-switch [checked]="s.showDecorations" (checkedChange)="model.set({ showDecorations: $event })">
-      {{ t(s.decorations ? 'print.showManualDecorations' : 'print.showAutoDecorations') }}
-    </stemma-switch>
-  </div>
   @if (s.decorations) {
+    <div class="studio-option">
+      <stemma-switch [checked]="s.showDecorations" (checkedChange)="model.set({ showDecorations: $event })">
+        {{ t('print.showManualDecorations') }}
+      </stemma-switch>
+    </div>
     <button type="button" class="btn small" (click)="model.set({ decorations: undefined, showDecorations: true })">{{ t('print.decoration.reset') }}</button>
+  } @else {
+    <div class="field">
+      <span class="field-label" id="print-decoration-density">{{ t('print.decorationDensity') }}</span>
+      <stemma-segmented labelledBy="print-decoration-density" [compact]="true" [options]="densities()" [value]="density()" (valueChange)="setDensity($event)" />
+    </div>
   }
   <div class="field decoration-ink">
     <span class="field-label" id="print-decoration-ink">{{ t('print.decorationInk') }}</span>
@@ -67,16 +72,4 @@
       (valueChange)="model.set({ decorationInk: $event === 'light' ? undefined : $event })"
     />
   </div>
-  @if (!s.decorations) {
-    <div class="field decoration-ink">
-      <span class="field-label" id="print-decoration-density">{{ t('print.decorationDensity') }}</span>
-      <stemma-segmented
-        labelledBy="print-decoration-density"
-        [compact]="true"
-        [options]="densities()"
-        [value]="s.decorationDensity ?? 'normal'"
-        (valueChange)="model.set({ decorationDensity: $event === 'normal' ? undefined : $event })"
-      />
-    </div>
-  }
 </div>
