@@ -1,6 +1,7 @@
 import { sampleDocument } from '../model/sample';
 import { DEFAULT_PRINT, PrintSettings, TreeDocument } from '../model/types';
 import { DocBuilder, pedigree, randomFamily } from '../testing/fixtures';
+import { palette } from './heritage';
 import { PX_PER_MM } from './paper';
 import { PosterInput, gapsFor, posterSteps, renderPoster } from './poster';
 
@@ -155,6 +156,25 @@ describe('the printed page', () => {
     expect(Number(former![3])).toBeLessThan(Number(given[3]));
     // Kept, but not shown, for anyone not marked transgender.
     expect(render({ ...doc, people: jack('male') }).svg).not.toContain('Jacqueline');
+  });
+
+  it('prints a transgender person simply as their gender when asked, without the original name', () => {
+    const doc = sampleDocument();
+    const people = doc.people.map((p) =>
+      p.id === 'I21' ? { ...p, sex: 'transgender' as const, gender: 'male' as const, name: { ...p.name, formerGiven: 'Jacqueline' } } : p,
+    );
+    const trans = palette.transgender;
+    const marked = render({ ...doc, people }, { sexColors: true }).svg;
+    expect(marked).toContain('Jacqueline');
+    expect(marked).toContain(trans);
+    const plain = render({ ...doc, people }, { sexColors: true, transAsGender: true }).svg;
+    expect(plain).not.toContain('Jacqueline');
+    expect(plain).not.toContain(trans);
+    // The same page as for a man.
+    const man = doc.people.map((p) => (p.id === 'I21' ? { ...p, sex: 'male' as const } : p));
+    expect(plain).toBe(render({ ...doc, people: man }, { sexColors: true }).svg);
+    // The tree itself is left as it was.
+    expect(people.find((p) => p.id === 'I21')?.sex).toBe('transgender');
   });
 
   it('frames the couple the page is drawn around as one, a little away from their cards, with no colour on the cards themselves', () => {

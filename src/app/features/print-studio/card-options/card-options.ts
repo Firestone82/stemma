@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { CardSettings, DECORATION_INKS, DecorationInk, PrintSettings } from '../../../core/model/types';
+import { TreeStore } from '../../../core/store/tree-store';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
 import { CardSettingsForm } from '../../../shared/card-settings/card-settings';
@@ -39,8 +40,11 @@ const INK_LABELS: Readonly<Record<DecorationInk, MessageKey>> = {
 export class CardOptions {
   protected readonly model = inject(PrintModel);
   protected readonly t = inject(I18n).t;
+  private readonly store = inject(TreeStore);
 
   protected readonly settings = this.model.settings;
+  /** Whether anyone in the tree is transgender: only then is there a choice of how they are printed. */
+  protected readonly hasTransgender = computed(() => this.store.doc().people.some((p) => p.sex === 'transgender'));
   /** How strongly the decorations are drawn: light unless asked otherwise. */
   protected readonly inks = computed<SegmentOption<DecorationInk>[]>(() => DECORATION_INKS.map((value) => ({ value, label: this.t(INK_LABELS[value]) })));
   protected readonly switches = computed(() => SWITCHES.map((x) => ({ ...x, on: this.model.settings()[x.key] })));

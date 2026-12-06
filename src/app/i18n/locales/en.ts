@@ -423,6 +423,9 @@ export const en = {
   'name.birthSurname': 'Surname at birth',
   'name.formerGiven': 'Original name',
   'name.formerGivenPlaceholder': 'Shown smaller after the current name',
+  'name.gender': 'Lives as',
+  'name.genderNone': 'Not chosen',
+  'name.genderHint': 'For prints that show transgender people simply as their gender',
   'name.birthSurnamePlaceholder': 'If it changed',
   'name.birthSurnameFromFather': '{name}, from the father',
   'name.sex': 'Sex',
@@ -987,6 +990,7 @@ export const en = {
   'print.sp.birthNames': 'Birth names',
   'print.sp.ribbons': 'Ribbons',
   'print.sp.sexColors': 'Colours by sex',
+  'print.sp.transAsGender': 'Transgender people as their gender',
   'print.sp.frame': 'Frame',
   'print.sp.titleSec': 'Title',
   'print.sp.shown': 'Shown',
@@ -1054,6 +1058,9 @@ export const en = {
   'print.legendFrameClearHint':
     "Switched on, names in a corner stand a little in from the margin, clear of the frame's flourish. Switched off (the usual), they stand on the margin, as the title does.",
   'print.namesFitBox': 'Fit the box to the names',
+  'print.transAsGender': 'Transgender people as their gender',
+  'print.transAsGenderHint':
+    'Switched on, they are printed as a man or a woman, as chosen beside their original name, without the transgender colour and without the original name. The chart still shows both.',
   'anchor.topLeft': 'Top left',
   'anchor.top': 'Top middle',
   'anchor.topRight': 'Top right',
