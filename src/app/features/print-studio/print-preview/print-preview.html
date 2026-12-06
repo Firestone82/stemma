@@ -22,7 +22,6 @@
       [style.--ratio]="ratio()"
       role="img"
       [attr.aria-label]="t('print.previewOf', { summary: summary() })"
-      [title]="t('print.clickToHide')"
       (click)="onClick($event)"
       (keydown.enter)="onClick($event)"
       (wheel)="onWheel($event)"

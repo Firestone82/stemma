@@ -1,6 +1,7 @@
 import { isHolderKey } from '../../core/layout/moves';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { UiState } from '../../state/ui-state';
 import { Icon } from '../../shared/icon/icon';
 import { Scroll } from '../../shared/scroll/scroll';
 import { HistoryButtons } from '../top-bar/history-buttons/history-buttons';
@@ -61,6 +62,7 @@ export class PrintStudio {
   protected readonly model = inject(PrintModel);
   protected readonly preview = inject(PreviewWindow);
   protected readonly t = inject(I18n).t;
+  private readonly ui = inject(UiState);
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly previewPane = viewChild(PrintPreview);
@@ -97,6 +99,12 @@ export class PrintStudio {
   protected readonly boxMenu = signal<{ x: number; y: number } | null>(null);
   /** The menu of a line in the page (right click): its bends, where it comes into its card, leaving out who hangs on it. */
   protected readonly lineMenu = signal<LineMenuAsk | null>(null);
+
+  /** The help on working with the page preview: selecting, moving, snapping, menus and keys. */
+  protected openHelp(): void {
+    this.closeMenus();
+    this.ui.dialog.set({ kind: 'print-help' });
+  }
 
   /** Every menu on the page closed: another one opens, or a press fell outside them. */
   protected closeMenus(): void {

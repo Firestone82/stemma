@@ -2,6 +2,9 @@
   <header class="head">
     <button type="button" class="btn ghost back" (click)="model.close()"><stemma-icon name="chevronLeft" [size]="17" />{{ t('print.back') }}</button>
     <h2 id="studio-title">{{ t('print.title') }}</h2>
+    <button type="button" class="btn ghost help" [title]="t('print.help.open')" (click)="openHelp()">
+      <stemma-icon name="help" [size]="17" />{{ t('print.help.button') }}
+    </button>
     <stemma-history-buttons />
     <stemma-output-actions class="actions" />
   </header>

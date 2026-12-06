@@ -1,0 +1,37 @@
+<div class="dialog-body help">
+  <h2>{{ t('print.help.title') }}</h2>
+  <p>{{ t('print.help.intro') }}</p>
+  @for (s of sections; track s.title) {
+    <section>
+      <h3>{{ t(s.title) }}</h3>
+      <ul class="points">
+        @for (p of s.points; track p) {
+          <li>{{ t(p) }}</li>
+        }
+      </ul>
+    </section>
+  }
+  <section>
+    <h3>{{ t('print.help.keys.title') }}</h3>
+    <table class="keys">
+      <tbody>
+        @for (k of shortcuts; track k.what) {
+          <tr>
+            <th scope="row">
+              @for (key of k.keys; track $index) {
+                @if (!$first) {
+                  <span class="plus" aria-hidden="true">+</span>
+                }
+                <kbd>{{ keyName(key) }}</kbd>
+              }
+            </th>
+            <td>{{ t(k.what) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>
+<div class="dialog-actions">
+  <button type="button" class="btn primary" (click)="done.emit()">{{ t('common.done') }}</button>
+</div>
