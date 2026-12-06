@@ -14,11 +14,11 @@ function points(svg: string): { x: number; y: number }[] {
 }
 
 describe('the chronicle set of ornaments', () => {
-  it('has three different drawings of each kind, in four groups', () => {
+  it('has at least three different drawings of each kind, in four groups', () => {
     for (const kind of CHRONICLE_DECORATION_KINDS) {
       const all = CHRONICLE_VARIANTS[kind];
-      expect(all.length).toBe(3);
-      expect(new Set(all.map((m) => m.draw())).size).toBe(3);
+      expect(all.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(all.map((m) => m.draw())).size).toBe(all.length);
       expect(new Set(all.map((m) => m.root)).size).toBe(1);
       expect(isLegacyKind(kind)).toBe(false);
     }
@@ -61,19 +61,27 @@ describe('the chronicle set of ornaments', () => {
 
   it('draws every ornament with the same pen on the page, whatever its size', () => {
     const widthOn = (h: number) => {
-      const motif = MOTIFS.branch;
-      const svg = drawDecorations([{ kind: 'branch', x: 0, y: 0, w: (motif.w / motif.h) * h, h, flip: false, rooted: true }], 'strong', false, 1000);
+      const motif = MOTIFS.climber;
+      const svg = drawDecorations([{ kind: 'climber', x: 0, y: 0, w: (motif.w / motif.h) * h, h, flip: false, rooted: true }], 'strong', false, 1000);
       const scale = Number(/scale\(([\d.]+)/.exec(svg)?.[1]);
       return Number(/stroke-width="([\d.]+)"/.exec(svg)?.[1]) * scale;
     };
-    // At its own size (360 units on a page 1000 across) as drawn; at half and twice its size within a quarter of that.
-    const own = widthOn(360);
-    expect(widthOn(180) / own).toBeGreaterThan(0.75);
-    expect(widthOn(720) / own).toBeLessThan(1.3);
+    // At its own size (its height in units on a page 1000 across) as drawn; at half and twice its size within a quarter of that.
+    const h = MOTIFS.climber.h;
+    const own = widthOn(h);
+    expect(widthOn(h / 2) / own).toBeGreaterThan(0.75);
+    expect(widthOn(h * 2) / own).toBeLessThan(1.3);
   });
 
   it('is as big on the page as a share of its shorter side', () => {
-    expect(naturalSize(MOTIFS.branch)).toBeCloseTo(0.36);
+    expect(naturalSize(MOTIFS.branch)).toBeCloseTo(0.3);
+  });
+
+  it("keeps the first set's bough as it was drawn, only in grey, and hangs a long garland from the top in swags", () => {
+    expect(MOTIFS.branch.draw()).toContain('M0,221C11,194 9,165 30,135C49,106 79,73 98,55C108,45 115,31 117,16');
+    const festoon = MOTIFS.festoon;
+    const ties = (svg: string) => (svg.match(/(?<=[MC ])[\d.]+,0(?=[CZ"M ]|$)/g) ?? []).length;
+    expect(ties(festoon.draw(festoon.w * 2.6))).toBeGreaterThan(ties(festoon.draw(festoon.w)));
   });
 });
 

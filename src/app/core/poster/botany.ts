@@ -484,10 +484,10 @@ export class Sketch {
     const count = o.pairs ?? 12;
     const from = 0.26;
     for (let i = 0; i < count; i++) {
-      const t = from + ((0.97 - from) * i) / count;
+      const t = from + ((0.99 - from) * i) / count;
       const at = c.at(t);
       const f = (t - from) / (1 - from);
-      const len = longest * (f < 0.2 ? 0.72 + 1.4 * f : 1 - ((f - 0.2) / 0.8) ** 1.6 * 0.86);
+      const len = longest * (f < 0.2 ? 0.72 + 1.4 * f : 1 - ((f - 0.2) / 0.8) ** 2 * 0.78);
       for (const side of [1, -1]) {
         const deg = at.deg + side * 66;
         if (o.shape === 'divided') {
@@ -515,7 +515,7 @@ export class Sketch {
     }
     const end = c.at(1);
     if (o.curl) this.curl(end, end.deg, longest * 0.32, 1);
-    else this.leaf(end, end.deg, longest * 0.3, LEAF.pinna, 0, 0, false);
+    else this.leaf(end, end.deg, longest * 0.22, LEAF.pinna, 0, 0, false);
   }
 
   /** A curl (a fern's young tip, a tendril) from `at`, setting off along `deg`, turning `side` (1 clockwise). */
@@ -548,11 +548,11 @@ export class Sketch {
     this.add('petal', ring(c, r * 0.16));
   }
 
-  /** The drawing: one path for each weight, heaviest first. */
-  svg(): string {
+  /** The drawing: one path for each weight, heaviest first; `pen` times as heavy (for a drawing scaled down by as much). */
+  svg(pen = 1): string {
     return (Object.keys(WEIGHTS) as Weight[])
       .filter((w) => this.lines[w].length)
-      .map((w) => el('path', { d: this.lines[w].join(''), stroke: GREYS[w], 'stroke-width': WEIGHTS[w] }))
+      .map((w) => el('path', { d: this.lines[w].join(''), stroke: GREYS[w], 'stroke-width': n(WEIGHTS[w] * pen) }))
       .join('');
   }
 }

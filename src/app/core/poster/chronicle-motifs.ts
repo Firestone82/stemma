@@ -1,5 +1,6 @@
 import { ChronicleDecorationKind } from '../model/types';
-import { Curve, LEAF, LeafShape, Pt, Sketch, polar, random } from './botany';
+import { Curve, GREYS, LEAF, LeafShape, Pt, Sketch, polar, random } from './botany';
+import { el } from './svg';
 import { Motif } from './motif';
 
 /*
@@ -50,115 +51,60 @@ const pt = (q: Pt) => `${Math.round(q.x * 100) / 100},${Math.round(q.y * 100) / 
 
 // ——— From a side of the page ———
 
-/** A branch growing in from the side and spreading into a fan of shoots of different lengths. */
-function branch(v: Variant): Motif {
-  return motif(250, 360, 'left', () => {
-    const s = new Sketch();
-    const shape: LeafShape = v === 1 ? LEAF.lance : v === 2 ? LEAF.elliptic : LEAF.ovate;
-    const size = v === 2 ? 0.86 : 1;
-    const main = s.stem([
-      { x: 0, y: 268 },
-      { x: 34, y: 254 },
-      { x: 78, y: 224 },
-      { x: 116, y: 180 },
-      { x: 142, y: 126 },
-      { x: 154, y: 76 },
-      { x: 156, y: 36 },
-    ]);
-    const shoots: { t: number; pts: Pt[]; leaves: number; len: number; twig?: Pt[] }[] = [
-      {
-        t: 0.17,
-        pts: [
-          { x: 74, y: 274 },
-          { x: 124, y: 294 },
-          { x: 172, y: 302 },
-          { x: 212, y: 296 },
-        ],
-        leaves: 3,
-        len: 34,
-        twig: [
-          { x: 150, y: 278 },
-          { x: 166, y: 256 },
-        ],
-      },
-      {
-        t: 0.36,
-        pts: [
-          { x: 128, y: 214 },
-          { x: 176, y: 204 },
-          { x: 214, y: 182 },
-        ],
-        leaves: 3,
-        len: 33,
-        twig: [
-          { x: 164, y: 186 },
-          { x: 170, y: 162 },
-        ],
-      },
-      {
-        t: 0.56,
-        pts: [
-          { x: 168, y: 142 },
-          { x: 194, y: 114 },
-          { x: 208, y: 80 },
-        ],
-        leaves: 2,
-        len: 30,
-      },
-      {
-        t: 0.74,
-        pts: [
-          { x: 128, y: 82 },
-          { x: 108, y: 62 },
-          { x: 98, y: 40 },
-        ],
-        leaves: 2,
-        len: 26,
-      },
-      {
-        t: 0.07,
-        pts: [
-          { x: 30, y: 228 },
-          { x: 28, y: 200 },
-        ],
-        leaves: 1,
-        len: 24,
-      },
-    ];
-    const leafy = (c: Curve, count: number, len: number, side: number, tip: boolean) =>
-      s.leaves(c, {
-        from: 0.3,
-        to: 0.82,
-        count,
-        len: (t) => len * size * (1.08 - t * 0.3),
-        spread: 46,
-        shape,
-        stalk: 3,
-        side,
-        tip: tip ? len * size * 0.82 : undefined,
-      });
-    for (const [i, shoot] of shoots.entries()) {
-      const c = s.stem([main.at(shoot.t), ...shoot.pts], 'shoot');
-      const plain = v === 0 || i >= 3;
-      leafy(c, shoot.leaves, shoot.len, i % 2 ? 1 : -1, plain);
-      if (shoot.twig) {
-        const twig = s.stem([c.at(0.5), ...shoot.twig], 'shoot');
-        leafy(twig, 1, shoot.len * 0.8, 1, true);
-      }
-      const end = c.at(1);
-      if (v === 1 && !plain) s.berries(end, end.deg, 5.2, 5, 12);
-      if (v === 2 && !plain) {
-        s.floret(polar(end, 12, end.deg), 13, i * 20);
-        const at = c.at(0.62);
-        const bud = polar(at, 8, at.deg - 70);
-        s.add('fine', `M${pt(at)}L${pt(bud)}`);
-        s.bud(bud, at.deg - 70, 11);
-      }
+/**
+ * The bough of the first set, as Pavel liked it, drawn as it was (only in grey): two stems out of the side of the
+ * page, branching up and over, a leaf at the end of each shoot. Its variants keep every stem and add to the bare
+ * twigs: berries, blossoms, or more leaves.
+ */
+const BOUGH = {
+  w: 146,
+  h: 224,
+  stems: 'M0,221C11,194 9,165 30,135C49,106 79,73 98,55C108,45 115,31 117,16M31,133C51,116 70,120 90,112Q111,103 129,87M55,101C64,84 65,63 58,47Q53,38 47,32',
+  shoots:
+    'M0,188Q10,164 24,153Q37,143 55,140M63,77Q69,50 82,39M73,114Q84,103 90,91M99,106Q117,107 132,98M87,65Q101,64 112,56M108,44Q109,32 105,24M32,133Q34,117 28,107',
+  leaves:
+    'M47,32Q38,27 39,18Q48,22 47,32ZM82,39Q81,27 91,23Q94,32 82,39ZM117,16Q115,7 124,4Q127,13 117,16Z' +
+    'M129,87Q124,79 132,73Q136,81 129,87ZM90,91Q87,82 96,78Q98,87 90,91ZM55,140Q58,131 68,133Q64,141 55,140Z',
+  /** The bare twigs' ends, and which way each runs there. */
+  twigs: [
+    { x: 132, y: 98, deg: -75 },
+    { x: 112, y: 56, deg: -30 },
+    { x: 105, y: 24, deg: -105 },
+    { x: 28, y: 107, deg: -115 },
+  ],
+};
+/** How much bigger the bough is drawn than in the first set, to the page's measure: as tall as it came out at its own size. */
+const BOUGH_SCALE = 300 / BOUGH.h;
+
+function branch(v: 0 | 1 | 2 | 3): Motif {
+  return motif(BOUGH.w * BOUGH_SCALE, BOUGH.h * BOUGH_SCALE, 'left', () => {
+    const extra = new Sketch();
+    for (const [i, t] of BOUGH.twigs.entries()) {
+      if (v === 1) extra.berries(t, t.deg, 3, i % 2 ? 3 : 4, 6.5);
+      else if (v === 2) {
+        if (i % 2) extra.bud(t, t.deg, 8);
+        else extra.floret(polar(t, 6, t.deg), 7, i * 25);
+      } else if (v === 3) extra.leaf(t, t.deg, 13, LEAF.lance, 0.1);
     }
-    leafy(main, 2, 36, 1, v !== 2);
-    const top = main.at(1);
-    if (v === 2) s.floret(polar(top, 13, top.deg), 14, 8);
-    return s.svg();
+    if (v === 3) {
+      // More leaves along the shoots, by turns.
+      for (const [x, y, deg] of [
+        [24, 153, -125],
+        [90, 112, -105],
+        [98, 55, -165],
+        [63, 77, -160],
+        [111, 104, 100],
+      ])
+        extra.leaf({ x, y }, deg, 11, LEAF.lance, 0.1);
+    }
+    return (
+      `<g transform="scale(${BOUGH_SCALE.toFixed(4)})">` +
+      el('path', { d: BOUGH.stems, stroke: GREYS.stem, 'stroke-width': 3.24 }) +
+      el('path', { d: BOUGH.shoots, stroke: GREYS.shoot, 'stroke-width': 1.91 }) +
+      el('path', { d: BOUGH.leaves, stroke: GREYS.leaf, 'stroke-width': 1.62 }) +
+      extra.svg(1.25 / BOUGH_SCALE) +
+      '</g>'
+    );
   });
 }
 
@@ -235,6 +181,27 @@ function climber(v: Variant): Motif {
       else if (v === 2 && r.t < 0.7) s.bell(end, end.deg - 20 * r.curl, 22);
       else s.curl(end, end.deg, 7, r.curl, 'fine');
     }
+    // Two more stems out of the border higher up, short, reaching in towards the main one.
+    for (const [y, rise, leaves] of [
+      [262, 52, 2],
+      [140, 40, 1],
+    ] as const) {
+      const c = s.stem(
+        [
+          { x: 0, y },
+          { x: 14, y: y - 8 },
+          { x: 24, y: y - rise * 0.6 },
+          { x: 22, y: y - rise },
+        ],
+        'shoot',
+      );
+      for (let i = 0; i < leaves; i++) {
+        const at = c.at(0.45 + i * 0.4);
+        s.lobed(at, at.deg + 70, 20 - i * 3, kind, 6);
+      }
+      const end = c.at(1);
+      s.curl(end, end.deg, 5, -1, 'fine');
+    }
     // Aerial roots holding to the border side.
     for (const t of [0.04, 0.2, 0.38, 0.52]) {
       const at = main.at(t);
@@ -273,19 +240,32 @@ function briar(v: Variant): Motif {
       const at = c.at(0.45);
       pinnate(s, at, at.deg + 56, 36, -0.1);
     }
-    const ends = [main.at(1), second.at(1), third.at(1)];
+    // A younger cane out of the border above the first.
+    const young = s.stem(
+      [
+        { x: 0, y: 118 },
+        { x: 22, y: 102 },
+        { x: 40, y: 76 },
+        { x: 50, y: 50 },
+      ],
+      'shoot',
+    );
+    thorns(s, young, 3, 4);
+    pinnate(s, young.at(0.35), young.at(0.35).deg + 58, 30, 0.1);
+    pinnate(s, young.at(0.62), young.at(0.62).deg - 58, 28, -0.1);
+    const ends = [main.at(1), second.at(1), third.at(1), young.at(1)];
     for (const [i, end] of ends.entries()) {
       const r = i === 0 ? 21 : 16;
       if (v === 0) {
-        if (i === 2) s.bud(end, end.deg, 13);
+        if (i >= 2) s.bud(end, end.deg, 13);
         else s.rose(polar(end, r * 0.95, end.deg), r, i * 14);
       } else if (v === 1) {
         s.hip(end, end.deg, 19);
         s.hip(end, end.deg - 40, 15);
-        if (i !== 2) s.hip(end, end.deg + 40, 15);
+        if (i < 2) s.hip(end, end.deg + 40, 15);
       } else {
         s.bramble(end, end.deg, 9);
-        if (i !== 2) {
+        if (i < 2) {
           const at = polar(end, 4, end.deg + 180);
           const stalkEnd = polar(at, 14, end.deg - 70);
           s.add('fine', `M${pt(at)}L${pt(stalkEnd)}`);
@@ -489,17 +469,19 @@ function bracken(v: Variant): Motif {
         for (const { lean, height } of fronds) {
           const foot = { x: cx + lean * 6, y: h };
           const reach = Math.min(each * 0.32, height * 0.56) * lean;
+          // One smooth arch: up from the foot, over, and the tip only a little lower than the crown.
+          const out = Math.abs(lean) > 0.5;
           const c = s.stem(
             [
               foot,
-              { x: foot.x + reach * 0.16, y: h - height * 0.3 },
-              { x: foot.x + reach * 0.5, y: h - height * 0.7 },
-              { x: foot.x + reach * 0.82, y: h - height * 0.96 },
-              { x: foot.x + reach + Math.sign(lean) * 4, y: h - height * (Math.abs(lean) > 0.5 ? 0.9 : 0.94) },
+              { x: foot.x + reach * 0.14, y: h - height * 0.4 },
+              { x: foot.x + reach * (out ? 0.5 : 0.45), y: h - height * 0.82 },
+              { x: foot.x + reach * (out ? 0.8 : 0.85), y: h - height * (out ? 0.97 : 1) },
+              { x: foot.x + reach * (out ? 1.02 : 1), y: h - height * (out ? 0.97 : 0.98) },
             ],
             'shoot',
           );
-          s.frond(c, Math.min(32, height * (Math.abs(lean) > 0.5 ? 0.13 : 0.15)), { pairs: Math.round(height / (shape === 'divided' ? 22 : 18)), shape });
+          s.frond(c, Math.min(32, height * 0.15), { pairs: Math.round(height / (shape === 'divided' ? 22 : 18)), shape });
         }
         // A young frond, still curled.
         const young = { x: cx + (g % 2 ? -1 : 1) * Math.min(each * 0.2, 40), y: h };
@@ -543,6 +525,19 @@ function shoot(v: Variant): Motif {
       'shoot',
     );
     s.leaves(c, { from: 0.14, to: 0.76, count: 4, len: (t) => 22 - t * 8, spread: 44, shape: v === 1 ? LEAF.lance : LEAF.elliptic, stalk: 2 });
+    // A second, younger stem from the ground beside it.
+    const side = s.stem(
+      [
+        { x: 44, y: 150 },
+        { x: 47, y: 132 },
+        { x: 54, y: 114 },
+        { x: 56, y: 98 },
+      ],
+      'shoot',
+    );
+    s.leaves(side, { from: 0.35, to: 0.7, count: 2, len: () => 14, spread: 46, shape: v === 1 ? LEAF.lance : LEAF.elliptic, stalk: 2, side: -1 });
+    s.bud(side.at(1), side.at(1).deg, 10);
+    s.blade({ x: 26, y: 150 }, 22, -30, 'shoot');
     const top = c.at(1);
     if (v === 0) s.bud(top, top.deg, 16);
     else if (v === 1) s.berries(top, top.deg, 4.2, 3, 9);
@@ -571,66 +566,88 @@ function festoon(v: Variant): Motif {
     (width) => {
       const s = new Sketch();
       const r = random(11 + v * 7 + Math.round(width));
-      const dip = 62;
-      const line = s.stem([
-        { x: 0, y: 0 },
-        { x: width * 0.05, y: dip * 0.48 },
-        { x: width * 0.18, y: dip * 0.86 },
-        { x: width * 0.5, y: dip },
-        { x: width * 0.82, y: dip * 0.86 },
-        { x: width * 0.95, y: dip * 0.48 },
-        { x: width, y: 0 },
-      ]);
       const shape = v === 1 ? LEAF.elliptic : v === 2 ? LEAF.lance : LEAF.laurel;
-      // Leaves along the line on both sides, pointing to its middle, as if bound on from either end.
-      const count = Math.round(line.length / 16);
-      for (let i = 1; i < count; i++) {
-        const t = i / count;
-        if (Math.abs(t - 0.5) < 0.035) continue;
-        const at = line.at(t);
-        const side = i % 2 ? 1 : -1;
-        const deg = t < 0.5 ? at.deg : at.deg + 180;
-        s.leaf(at, deg + side * (30 + r() * 12), 20 + r() * 6, shape, -side * 0.14);
-      }
-      // Sprays hanging from it, longer towards the middle, each its own length and sway.
-      const hung: number[] = [];
-      for (let x = width * 0.11 + r() * 12; x < width * 0.89; x += 40 + r() * 34) if (Math.abs(x - width / 2) > 30) hung.push(x);
-      for (const [i, x] of hung.entries()) {
-        const at = line.at(x / width);
-        const room = h - at.y - 20;
-        const middle = 1 - Math.abs(x - width / 2) / (width / 2);
-        const len = Math.max(16, room * (0.34 + 0.36 * middle + 0.3 * r()));
-        const sway = (r() - 0.5) * 16;
-        const c = s.stem([at, { x: at.x + sway * 0.3, y: at.y + len * 0.5 }, { x: at.x + sway, y: at.y + len }], 'shoot');
-        const end = c.at(1);
-        const leafAt = c.at(0.45 + r() * 0.2);
-        s.leaf(leafAt, leafAt.deg - 38, 15, shape, 0.12, 2);
-        if (len > 34) s.leaf(c.at(0.25), c.at(0.25).deg + 40, 13, shape, -0.12, 2);
-        if (v === 0) {
-          if (i % 3 === 1) s.bud(end, end.deg, 14);
-          else s.rose(polar(end, 10, end.deg), 11, i * 17);
-        } else if (v === 1) s.berries(end, end.deg, 4.6, i % 2 ? 3 : 5, 10);
-        else {
-          s.bell(end, end.deg - 14, 16);
-          if (i % 2 === 0) {
-            const q = c.at(0.7);
-            const tip = polar(q, 8, q.deg + 60);
-            s.add('fine', `M${pt(q)}L${pt(tip)}`);
-            s.bell(tip, q.deg + 30, 12);
+      // A long garland is caught up to the top between its ends: swags, each a little different, tied at the top.
+      const swags = Math.max(1, Math.round(width / 400));
+      const ties = [0];
+      for (let i = 1; i < swags; i++) ties.push((width * i) / swags + (r() - 0.5) * (width / swags) * 0.12);
+      ties.push(width);
+      for (let k = 0; k < swags; k++) {
+        const x0 = ties[k];
+        const x1 = ties[k + 1];
+        const span = x1 - x0;
+        const dip = 62 * (swags > 1 ? 0.88 + r() * 0.12 : 1);
+        const line = s.stem([
+          { x: x0, y: 0 },
+          { x: x0 + span * 0.05, y: dip * 0.48 },
+          { x: x0 + span * 0.18, y: dip * 0.86 },
+          { x: x0 + span * 0.5, y: dip },
+          { x: x0 + span * 0.82, y: dip * 0.86 },
+          { x: x0 + span * 0.95, y: dip * 0.48 },
+          { x: x1, y: 0 },
+        ]);
+        // Leaves along the line on both sides, pointing to its middle, as if bound on from either end.
+        const count = Math.round(line.length / 16);
+        for (let i = 1; i < count; i++) {
+          const t = i / count;
+          if (Math.abs(t - 0.5) < 0.035) continue;
+          const at = line.at(t);
+          const side = i % 2 ? 1 : -1;
+          const deg = t < 0.5 ? at.deg : at.deg + 180;
+          s.leaf(at, deg + side * (30 + r() * 12), 20 + r() * 6, shape, -side * 0.14);
+        }
+        // Sprays hanging from it, longer towards the middle, each its own length and sway.
+        const hung: number[] = [];
+        for (let x = x0 + span * 0.11 + r() * 12; x < x1 - span * 0.11; x += 40 + r() * 34) if (Math.abs(x - (x0 + x1) / 2) > 30) hung.push(x);
+        for (const [i, x] of hung.entries()) {
+          const at = line.at((x - x0) / span);
+          const room = h - at.y - 20;
+          const middle = 1 - Math.abs(x - (x0 + x1) / 2) / (span / 2);
+          const len = Math.max(16, room * (0.34 + 0.36 * middle + 0.3 * r()));
+          const sway = (r() - 0.5) * 16;
+          const c = s.stem([at, { x: at.x + sway * 0.3, y: at.y + len * 0.5 }, { x: at.x + sway, y: at.y + len }], 'shoot');
+          const end = c.at(1);
+          const leafAt = c.at(0.45 + r() * 0.2);
+          s.leaf(leafAt, leafAt.deg - 38, 15, shape, 0.12, 2);
+          if (len > 34) s.leaf(c.at(0.25), c.at(0.25).deg + 40, 13, shape, -0.12, 2);
+          if (v === 0) {
+            if (i % 3 === 1) s.bud(end, end.deg, 14);
+            else s.rose(polar(end, 10, end.deg), 11, i * 17);
+          } else if (v === 1) s.berries(end, end.deg, 4.6, i % 2 ? 3 : 5, 10);
+          else {
+            s.bell(end, end.deg - 14, 16);
+            if (i % 2 === 0) {
+              const q = c.at(0.7);
+              const tip = polar(q, 8, q.deg + 60);
+              s.add('fine', `M${pt(q)}L${pt(tip)}`);
+              s.bell(tip, q.deg + 30, 12);
+            }
           }
         }
+        // What is tied at the middle of each swag.
+        const mid = line.at(0.5);
+        if (v === 0) {
+          s.rose(polar(mid, 8, 90), k % 2 ? 14 : 17, k * 20);
+          s.leaf(polar(mid, 3, 90), 90 + 64, 20, shape, -0.1);
+          s.leaf(polar(mid, 3, 90), 90 - 64, 20, shape, 0.1);
+        } else if (v === 1) {
+          s.leaf(mid, 90 + 52, 22, shape, -0.1);
+          s.leaf(mid, 90 - 52, 22, shape, 0.1);
+          s.berries(mid, 90, 5.4, 5, 13);
+        } else s.bow({ x: mid.x, y: mid.y + 1 }, 17);
       }
-      // What is tied at the middle.
-      const mid = line.at(0.5);
-      if (v === 0) {
-        s.rose(polar(mid, 8, 90), 17, 0);
-        s.leaf(polar(mid, 3, 90), 90 + 64, 20, shape, -0.1);
-        s.leaf(polar(mid, 3, 90), 90 - 64, 20, shape, 0.1);
-      } else if (v === 1) {
-        s.leaf(mid, 90 + 52, 22, shape, -0.1);
-        s.leaf(mid, 90 - 52, 22, shape, 0.1);
-        s.berries(mid, 90, 5.4, 5, 13);
-      } else s.bow({ x: mid.x, y: mid.y + 1 }, 17);
+      // Where two swags are caught up to the top: a knot of leaves, and a short pendant under it.
+      for (const x of ties.slice(1, -1)) {
+        const top = { x, y: 0 };
+        s.leaf(top, 90 + 58, 22, shape, -0.12);
+        s.leaf(top, 90 - 58, 22, shape, 0.12);
+        const c = s.stem([top, { x: x + 2, y: 26 }, { x: x - 1, y: 46 }], 'shoot');
+        const end = c.at(1);
+        if (v === 0) s.rose(polar(end, 11, 90), 12, 40);
+        else if (v === 1) s.berries(end, 90, 4.6, 5, 10);
+        else s.bell(end, 90, 17);
+        s.add('petal', `M${pt({ x: x - 6, y: 1 })}Q${pt({ x, y: 9 })} ${pt({ x: x + 6, y: 1 })}`);
+      }
       return s.svg();
     },
     true,
@@ -680,6 +697,32 @@ function weeping(v: Variant): Motif {
         s.leaves(c, { from: 0.16, to: 0.9, count: Math.round(len / 30), len: () => 15, spread: 52, shape: LEAF.ovate, stalk: 4 });
         if (i % 2 === 0) catkin(s, end, 26);
         else s.leaf(end, end.deg, 12, LEAF.ovate);
+      }
+    }
+    // A second, shorter branch out of the top further along, its own few shoots hanging between the others.
+    const second = s.stem(
+      [
+        { x: 168, y: 0 },
+        { x: 176, y: 18 },
+        { x: 196, y: 30 },
+        { x: 214, y: 34 },
+      ],
+      'shoot',
+    );
+    for (const [t, len] of [
+      [0.5, 96],
+      [1, 70],
+    ]) {
+      const at = second.at(t);
+      const c = s.stem([at, { x: at.x + 4, y: at.y + len * 0.4 }, { x: at.x - 3, y: at.y + len }], 'shoot');
+      const end = c.at(1);
+      if (v === 0) s.leaves(c, { from: 0.2, to: 0.9, count: Math.round(len / 20), len: () => 20, spread: 24, shape: LEAF.willow, bend: 0.12, tip: 16 });
+      else if (v === 1) {
+        s.leaf(c.at(0.4), c.at(0.4).deg + 44, 15, LEAF.elliptic, -0.1, 2);
+        raceme(s, end, 40, r);
+      } else {
+        s.leaves(c, { from: 0.3, to: 0.8, count: 2, len: () => 15, spread: 52, shape: LEAF.ovate, stalk: 4 });
+        catkin(s, end, 22);
       }
     }
     if (v === 0) s.leaves(main, { from: 0.12, to: 0.95, count: 7, len: () => 18, spread: 30, shape: LEAF.willow, bend: 0.12, tip: 18 });
@@ -844,7 +887,7 @@ const all = (make: (v: Variant) => Motif): readonly Motif[] => [make(0), make(1)
 
 /** The chronicle set's drawings, three of each kind: the first the kind's own, the others its variants. */
 export const CHRONICLE_VARIANTS: Readonly<Record<ChronicleDecorationKind, readonly Motif[]>> = {
-  branch: all(branch),
+  branch: [branch(0), branch(1), branch(2), branch(3)],
   climber: all(climber),
   briar: all(briar),
   wildflowers: all(wildflowers),
