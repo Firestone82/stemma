@@ -1,7 +1,7 @@
 import { sampleDocument } from '../model/sample';
 import { familyChoices } from '../model/family-keys';
 import { TreeIndex } from '../model/tree-index';
-import { DEFAULT_PRINT, PrintSettings, TreeDocument } from '../model/types';
+import { CHRONICLE_DECORATION_KINDS, ChronicleDecorationKind, DEFAULT_PRINT, PrintSettings, TreeDocument } from '../model/types';
 import { DocBuilder, pedigree, randomFamily } from '../testing/fixtures';
 import { palette } from './heritage';
 import { PX_PER_MM } from './paper';
@@ -60,9 +60,13 @@ describe('the printed page', () => {
     const plain = render(doc, page);
     const decorated = render(doc, { ...page, showDecorations: true });
     expect(plain.svg).not.toContain('pp-decoration');
-    expect(decorated.svg).toContain('data-kind="bough"');
-    expect(decorated.svg).toContain('data-kind="sprig"');
-    expect(decorated.decorations.length).toBeGreaterThan(1);
+    const kinds = decorated.decorations.map((d) => d.kind);
+    expect(kinds.length).toBeGreaterThan(1);
+    expect(kinds.every((k) => CHRONICLE_DECORATION_KINDS.includes(k as ChronicleDecorationKind))).toBe(true);
+    // A print saved with the first set still places the first set's.
+    const classic = render(doc, { ...page, showDecorations: true, classicDecorations: true });
+    expect(classic.svg).toContain('data-kind="bough"');
+    expect(classic.svg).toContain('data-kind="sprig"');
     expect(plain.decorations).toEqual([]);
     expect(decorated.svg.indexOf('pp-decoration')).toBeLessThan(decorated.svg.indexOf('data-person'));
     const parser = new DOMParser();

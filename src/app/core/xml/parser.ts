@@ -232,6 +232,7 @@ const KNOWN = {
       'decorations',
       'decorationInk',
       'decorationDensity',
+      'decorationSet',
       'showHidden',
       'legendBox',
       'tiles',
@@ -590,6 +591,9 @@ class Reader {
     if (ink && ink !== 'light' && DECORATION_INKS.includes(ink)) print.decorationInk = ink;
     const density = el.getAttribute('decorationDensity') as DecorationDensity | null;
     if (density && density !== 'normal' && DECORATION_DENSITIES.includes(density)) print.decorationDensity = density;
+    // Saved before the chronicle set came, a print that showed the page's own ornaments keeps the first set's.
+    const set = el.getAttribute('decorationSet');
+    if (set === '1' || (set === null && print.showDecorations && !print.decorations)) print.classicDecorations = true;
     const tiles = el.getAttribute('tiles')?.trim();
     if (tiles) print.tiles = tiles;
     if (boolAttr(el, 'tilesBorderless', false)) print.tilesBorderless = true;

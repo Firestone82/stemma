@@ -241,6 +241,22 @@ describe('XML format', () => {
       expect(roundTrip(strong).print).toMatchObject({ decorationInk: 'strong', decorationDensity: 'dense' });
     });
 
+    it('keeps the first set of ornaments for prints saved before the chronicle set, the new set for others', () => {
+      const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
+      doc.print = { ...DEFAULT_PRINT, showDecorations: true };
+      const xml = serializeTree(doc);
+      expect(xml).toContain('decorationSet="2"');
+      expect(roundTrip(doc).print?.classicDecorations).toBeUndefined();
+      // Saved before: no set named, the page's own ornaments shown.
+      expect(parseTree(xml.replace(' decorationSet="2"', '')).doc.print?.classicDecorations).toBe(true);
+      const classic = { ...doc, print: { ...doc.print, classicDecorations: true } };
+      expect(serializeTree(classic)).toContain('decorationSet="1"');
+      expect(roundTrip(classic)).toEqual(classic);
+      // Placed by hand, the drawings name themselves: old kinds open as they were, new ones too.
+      const placed = { ...doc, print: { ...doc.print, decorations: [{ kind: 'branch' as const, variant: 1, x: 0.02, y: 0.3, size: 0.36, rooted: true }] } };
+      expect(roundTrip(placed)).toEqual(placed);
+    });
+
     it('round-trips how the families of a print are arranged, written only where it is not as it comes', () => {
       const doc = sampleDocument(new Date('2026-01-01T00:00:00Z'));
       doc.print = { ...DEFAULT_PRINT, tight: true, fill: true, stackCouples: true, amidPartners: false };

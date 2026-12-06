@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DECORATION_KINDS, DecorationKind, DecorationPlace } from '../../../core/model/types';
+import { CHRONICLE_DECORATION_KINDS, DecorationKind, DecorationPlace, LegendBox } from '../../../core/model/types';
 import { MOTIFS, VARIANTS, motifOf } from '../../../core/poster/decoration-motifs';
+import { naturalSize } from '../../../core/poster/decorations';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
 import { ContextMenu } from '../context-menu/context-menu';
@@ -8,27 +9,10 @@ import { DECORATION_LABELS, DecorationBox, toPlace } from '../decoration-boxes/d
 import { overlap, separate } from '../decoration-boxes/decoration-snap';
 import { PrintModel } from '../print-model';
 
-/** How big a new ornament is, as a share of the page's shorter side. */
-const NEW_SIZE: Readonly<Record<DecorationKind, number>> = {
-  bough: 0.3,
-  trail: 0.11,
-  sprig: 0.2,
-  fern: 0.22,
-  meadow: 0.1,
-  vine: 0.07,
-  bud: 0.14,
-  garland: 0.12,
-  willow: 0.2,
-  laurel: 0.13,
-  tendril: 0.1,
-  spray: 0.08,
-  ivy: 0.26,
-  rose: 0.12,
-  blossom: 0.12,
-  frond: 0.08,
-};
+/** The smallest share of its own size a new ornament is drawn at to fit the open place where it is added. */
+const MIN_NEW_SCALE = 0.45;
 /** How far the widest new ornament reaches from its middle, as a share of the page's shorter side. */
-const MAX_NEW_SPAN = 0.32;
+const MAX_NEW_SPAN = 0.44;
 const ADD_REACH = MAX_NEW_SPAN / 2;
 /** How wide the add menu is on the screen. */
 const MENU_WIDTH = 280;
@@ -84,9 +68,10 @@ export class DecorationMenu {
   protected readonly open = signal<{ x: number; y: number; index?: number; at?: { x: number; y: number } } | null>(null);
   /** The drawings in the add menu, by the side of the page they grow from, so ones that go together sit together. */
   protected readonly groups: readonly { label: MessageKey; kinds: DecorationKind[] }[] = [
-    { label: 'print.decoration.fromFoot', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'bottom') },
-    { label: 'print.decoration.fromSide', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'left') },
-    { label: 'print.decoration.fromTop', kinds: DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'top') },
+    { label: 'print.decoration.fromSide', kinds: CHRONICLE_DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'left') },
+    { label: 'print.decoration.fromFoot', kinds: CHRONICLE_DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'bottom') },
+    { label: 'print.decoration.fromTop', kinds: CHRONICLE_DECORATION_KINDS.filter((k) => MOTIFS[k].root === 'top') },
+    { label: 'print.decoration.fromAnywhere', kinds: CHRONICLE_DECORATION_KINDS.filter((k) => !MOTIFS[k].root) },
   ];
   protected readonly labels = DECORATION_LABELS;
   /** Each kind's variants, by number: the drawing itself is the first. */
@@ -200,7 +185,11 @@ export class DecorationMenu {
     this.keep([...list, toPlace(place)]);
   }
 
-  /** Where an ornament of this kind goes when added from the page's menu. */
+  /**
+   * Where an ornament of this kind goes when added from the page's menu: at its own size on this paper (a share
+   * of the page's shorter side), smaller where the open place there is smaller, its shape kept; near the border it
+   * grows from, standing on it.
+   */
   private placeFor(kind: DecorationKind, variant = 0): DecorationBox | null {
     const at = this.open()?.at;
     const poster = this.model.poster();
@@ -209,9 +198,32 @@ export class DecorationMenu {
     const motif = motifOf({ kind, variant });
     const border = poster.border;
     const aspect = motif.w / motif.h;
-    const size = Math.min(NEW_SIZE[kind], MAX_NEW_SPAN / Math.max(1, aspect), (border.w * poster.width) / (short * aspect), (border.h * poster.height) / short);
+    const largest = Math.min(
+      naturalSize(motif),
+      MAX_NEW_SPAN / Math.max(1, aspect),
+      (border.w * poster.width) / (short * aspect),
+      (border.h * poster.height) / short,
+    );
+    const list = this.model.settings().showDecorations ? this.items() : [];
+    let fallback: DecorationBox | null = null;
+    for (let scale = 1; scale >= MIN_NEW_SCALE - 0.001; scale -= 0.05) {
+      const place = this.sizedAt(kind, variant, largest * scale, at);
+      fallback ??= place;
+      const room = [...poster.keepClear, ...list];
+      if (!room.some((r) => overlap(place, r))) return this.clear(place, list) ?? place;
+    }
+    // No open place there: at its own size, clear of the other ornaments at least.
+    return fallback && (this.clear(fallback, list) ?? fallback);
+  }
+
+  /** An ornament of this kind `size` tall (a share of the page's shorter side) about `at`, on the border when near it. */
+  private sizedAt(kind: DecorationKind, variant: number, size: number, at: { x: number; y: number }): DecorationBox {
+    const poster = this.model.poster()!;
+    const short = Math.min(poster.width, poster.height);
+    const motif = motifOf({ kind, variant });
+    const border: LegendBox = poster.border;
     const h = (size * short) / poster.height;
-    const w = (aspect * size * short) / poster.width;
+    const w = ((motif.w / motif.h) * size * short) / poster.width;
     const near = (gap: number, across: number) => gap * across < NEW_ROOT_SNAP * short;
     const place: DecorationBox = { kind, x: at.x - w / 2, y: at.y - h / 2, size, w, h };
     if (variant) place.variant = variant;
@@ -221,11 +233,12 @@ export class DecorationMenu {
       if (right) place.flip = true;
       if (near(right ? border.x + border.w - (place.x + w) : place.x - border.x, poster.width)) place.rooted = true;
     } else if (motif.root === 'top') {
+      if (at.x > border.x + border.w / 2) place.flip = true;
       if (near(place.y - border.y, poster.height)) place.rooted = true;
     } else if (motif.root === 'bottom') {
-      // Lean in towards the middle of the page.
-      if (kind === 'sprig' || kind === 'fern' ? at.x < 0.5 : at.x > 0.5) place.flip = true;
       if (near(border.y + border.h - (place.y + h), poster.height)) place.rooted = true;
+    } else if (at.x > border.x + border.w / 2) {
+      place.flip = true;
     }
     const inside: DecorationBox = {
       ...place,
@@ -238,9 +251,7 @@ export class DecorationMenu {
       else if (motif.root === 'top') inside.y = border.y;
       else inside.y = border.y + border.h - h;
     }
-    // Clear of the ornaments already there: up against the nearest one's side.
-    const list = this.model.settings().showDecorations ? this.items() : [];
-    return this.clear(inside, list) ?? inside;
+    return inside;
   }
 
   /** An ornament pushed the shortest way off the others (along the border when it stands on it); none without room. */

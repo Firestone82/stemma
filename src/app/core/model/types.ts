@@ -360,6 +360,11 @@ export interface PrintSettings extends CardSettings {
   decorationInk?: DecorationInk;
   /** How many ornaments the page places automatically. */
   decorationDensity?: DecorationDensity;
+  /**
+   * The page places its ornaments from the first set, as it did before the chronicle set (December 2026): set on
+   * prints saved before then, so that they open as they were. Not set, it places the chronicle set's.
+   */
+  classicDecorations?: boolean;
   /** People hidden from prints are printed all the same. */
   showHidden: boolean;
   /**
@@ -472,8 +477,8 @@ export function anchorShares(anchor: Anchor): { x: number; y: number } {
   };
 }
 
-/** The drawings a page can be decorated with (see core/poster/decoration-motifs.ts). */
-export type DecorationKind =
+/** The drawings of the first set of ornaments: no longer offered, still drawn on prints saved with them. */
+export type LegacyDecorationKind =
   | 'bough'
   | 'trail'
   | 'sprig'
@@ -491,6 +496,12 @@ export type DecorationKind =
   | 'blossom'
   | 'frond';
 
+/** The drawings of the chronicle set (see core/poster/chronicle-motifs.ts), the ones offered. */
+export type ChronicleDecorationKind = 'branch' | 'climber' | 'briar' | 'wildflowers' | 'bracken' | 'shoot' | 'festoon' | 'weeping' | 'wreath' | 'posy';
+
+/** The drawings a page can be decorated with (see core/poster/decoration-motifs.ts). */
+export type DecorationKind = LegacyDecorationKind | ChronicleDecorationKind;
+
 export const DECORATION_DENSITIES = ['sparse', 'normal', 'dense'] as const;
 export type DecorationDensity = (typeof DECORATION_DENSITIES)[number];
 
@@ -499,7 +510,21 @@ export type DecorationInk = 'light' | 'medium' | 'strong';
 
 export const DECORATION_INKS: readonly DecorationInk[] = ['light', 'medium', 'strong'];
 
-export const DECORATION_KINDS: readonly DecorationKind[] = [
+/** The chronicle set's drawings, in the order they are offered. */
+export const CHRONICLE_DECORATION_KINDS: readonly ChronicleDecorationKind[] = [
+  'branch',
+  'climber',
+  'briar',
+  'wildflowers',
+  'bracken',
+  'shoot',
+  'festoon',
+  'weeping',
+  'wreath',
+  'posy',
+];
+
+export const LEGACY_DECORATION_KINDS: readonly LegacyDecorationKind[] = [
   'bough',
   'trail',
   'sprig',
@@ -517,6 +542,9 @@ export const DECORATION_KINDS: readonly DecorationKind[] = [
   'blossom',
   'frond',
 ];
+
+/** Every drawing a saved print may name. */
+export const DECORATION_KINDS: readonly DecorationKind[] = [...CHRONICLE_DECORATION_KINDS, ...LEGACY_DECORATION_KINDS];
 
 /**
  * An ornament on the printed page: its top left corner as shares of the page's width and height, and its height

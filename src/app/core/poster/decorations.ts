@@ -1,5 +1,5 @@
 import { DecorationDensity, DecorationInk, DecorationKind, DecorationPlace } from '../model/types';
-import { INK, MOTIFS, motifOf, rootSide } from './decoration-motifs';
+import { INK, MOTIFS, Motif, motifOf, rootSide } from './decoration-motifs';
 import { palette } from './heritage';
 import { Rect } from './poster-types';
 import { el, n } from './svg';
@@ -13,11 +13,12 @@ export interface PlacedDecoration extends Rect {
 }
 
 /**
- * Where ornaments go by themselves: a bough growing in from a side of the page and, along its foot, a trailing
- * branch and a sprig, each out of the border and clear of the chart, the lettering and the frame's ornaments. When
- * none of those fits, small sprays in the widest gaps the chart leaves.
+ * Where the first set's ornaments went by themselves (for prints saved with it, PrintSettings.classicDecorations):
+ * a bough growing in from a side of the page and, along its foot, a trailing branch and a sprig, each out of the
+ * border and clear of the chart, the lettering and the frame's ornaments. When none of those fits, small sprays
+ * in the widest gaps the chart leaves.
  */
-export function autoDecorations(
+export function classicAutoDecorations(
   border: Rect,
   occupied: readonly Rect[],
   lettering: readonly Rect[],
@@ -175,13 +176,18 @@ export function decorationPlaces(list: readonly PlacedDecoration[], page: { w: n
   });
 }
 
-/** The ornaments drawn, behind the chart; each marked with its place in the list, for the print studio to find. */
-export function drawDecorations(list: readonly PlacedDecoration[], ink: DecorationInk = 'light', automatic = false): string {
+/**
+ * The ornaments drawn, behind the chart; each marked with its place in the list, for the print studio to find.
+ * `short` is the page's shorter side: a drawing in the page's measure (Motif.measured) is drawn with lines of
+ * about the same weight on the page at any size, so that big and small ornaments look drawn with one pen.
+ */
+export function drawDecorations(list: readonly PlacedDecoration[], ink: DecorationInk = 'light', automatic = false, short?: number): string {
   const weight = INK[ink];
   return list
     .map((d, i) => {
       const motif = motifOf(d);
       const k = d.h / motif.h;
+      const pen = penScale(motif, k, short);
       return el(
         'g',
         {
@@ -200,10 +206,26 @@ export function drawDecorations(list: readonly PlacedDecoration[], ink: Decorati
         // Every line of the drawing heavier or lighter by the strength asked for.
         motif
           .draw(d.w / k)
-          .replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${n(Math.max(Number(w), automatic ? 1.15 / k : 0) * weight.stroke)}"`),
+          .replace(
+            /stroke-width="([\d.]+)"/g,
+            (_, w: string) => `stroke-width="${n(Math.max(Number(w) * pen, automatic && !motif.measured ? 1.15 / k : 0) * weight.stroke)}"`,
+          ),
       );
     })
     .join('');
+}
+
+/** How much heavier a drawing's lines are drawn than its own weights, at `k` times its size on a page `short` across. */
+function penScale(motif: Motif, k: number, short: number | undefined): number {
+  if (!motif.measured || !short || k <= 0) return 1;
+  const unit = short / 1000;
+  // Its lines as heavy as at its own size, within a quarter: a small drawing is not drawn with a blunt pen.
+  return Math.min(1.25 * unit, Math.max(0.8 * unit, k)) / k;
+}
+
+/** How tall a drawing in the page's measure is at its own size, as a share of the page's shorter side. */
+export function naturalSize(motif: Motif): number {
+  return motif.measured ? motif.h / 1000 : 0.15;
 }
 
 function overlaps(a: Rect, b: Rect): boolean {

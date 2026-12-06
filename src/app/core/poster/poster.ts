@@ -50,7 +50,8 @@ import {
   anchorShares,
   effectivePrint,
 } from '../model/types';
-import { PlacedDecoration, autoDecorations, decorationPlaces, drawDecorations, placeDecorations } from './decorations';
+import { autoDecorations } from './auto-decorations';
+import { PlacedDecoration, classicAutoDecorations, decorationPlaces, drawDecorations, placeDecorations } from './decorations';
 import { GOLD, LETTERING, MARGIN, SERIF, heritage, palette, tinctures } from './heritage';
 import { drawMark } from './marks';
 import { PX_PER_MM, paperSize } from './paper';
@@ -133,6 +134,8 @@ export interface PosterResult {
   cornerClear: { x: number; y: number };
   /** The line ornaments grow out of (the frame's inner rule, or the margin), as shares of the page. */
   border: LegendBox;
+  /** What ornaments keep clear of (the cards, the lines, the lettering, the frame's flourishes), as shares of the page. */
+  keepClear: LegendBox[];
   /**
    * The ornaments on the page, as they are kept (see PrintSettings.decorations), each with its width and height as
    * shares of the page; in the order they are drawn (`data-decoration` in the SVG). Empty without decorations.
@@ -986,26 +989,26 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
   let decorations = '';
   let ornaments: PlacedDecoration[] = [];
   const border = heritage.border(ctx, settings.showFrame);
+  // What ornaments keep clear of: the cards, the lines and their marks, the lettering, the frame's flourishes.
+  const occupied = decorationObstacles(layout, frames, unionLabels, { x: Number(chartX), y: Number(chartY) }, Number(chartScale), markScale, weight);
+  const lettering = [titleRect, legendRect].filter((r): r is Rect => !!r);
+  const reserved = settings.showFrame ? heritage.frameOrnaments(ctx) : [];
   if (settings.showDecorations) {
     if (settings.decorations) {
       ornaments = placeDecorations(settings.decorations, { w: W, h: H }, border);
-    } else {
-      const scale = Number(chartScale);
-      const occupied = decorationObstacles(layout, frames, unionLabels, { x: Number(chartX), y: Number(chartY) }, scale, markScale, weight);
-      const lettering = [titleRect, legendRect].filter((r): r is Rect => !!r);
-      ornaments = autoDecorations(
+    } else if (settings.classicDecorations) {
+      ornaments = classicAutoDecorations(
         border,
         occupied,
         lettering,
-        settings.showFrame ? heritage.frameOrnaments(ctx) : [],
-        {
-          count: layout.cards.length,
-          width: design.width * scale,
-        },
+        reserved,
+        { count: layout.cards.length, width: design.width * Number(chartScale) },
         settings.decorationDensity,
       );
+    } else {
+      ornaments = autoDecorations(border, Math.min(W, H), [...occupied, ...lettering, ...reserved], settings.decorationDensity);
     }
-    decorations = drawDecorations(ornaments, settings.decorationInk, !settings.decorations);
+    decorations = drawDecorations(ornaments, settings.decorationInk, !settings.decorations, Math.min(W, H));
   }
   const body = [
     heritage.background(ctx, settings.showFrame),
@@ -1073,6 +1076,7 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
     title: titleRect && paper ? { x: titleRect.x / W, y: titleRect.y / H, w: titleRect.w / W, h: titleRect.h / H, free: titleFree } : undefined,
     inner: { x: margin / W, y: margin / H, w: 1 - (2 * margin) / W, h: 1 - (2 * margin) / H },
     border: { x: border.x / W, y: border.y / H, w: border.w / W, h: border.h / H },
+    keepClear: [...occupied, ...lettering, ...reserved].map((r) => ({ x: r.x / W, y: r.y / H, w: r.w / W, h: r.h / H })),
     decorations: settings.showDecorations
       ? decorationPlaces(ornaments, { w: W, h: H }).map((place, i) => ({ ...place, w: ornaments[i].w / W, h: ornaments[i].h / H }))
       : [],

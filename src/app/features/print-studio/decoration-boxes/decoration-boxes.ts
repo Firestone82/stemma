@@ -15,6 +15,16 @@ type Side = 'e' | 'w';
 
 /** What each drawing is called. */
 export const DECORATION_LABELS: Readonly<Record<DecorationKind, MessageKey>> = {
+  branch: 'print.decoration.branch',
+  climber: 'print.decoration.climber',
+  briar: 'print.decoration.briar',
+  wildflowers: 'print.decoration.wildflowers',
+  bracken: 'print.decoration.bracken',
+  shoot: 'print.decoration.shoot',
+  festoon: 'print.decoration.festoon',
+  weeping: 'print.decoration.weeping',
+  wreath: 'print.decoration.wreath',
+  posy: 'print.decoration.posy',
   bough: 'print.decoration.bough',
   trail: 'print.decoration.trail',
   sprig: 'print.decoration.sprig',
@@ -146,7 +156,7 @@ export class DecorationBoxes {
       const placed = placeDecorations([ghost], { w: W, h: H }, px);
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'pp-decoration-ghost');
-      g.innerHTML = drawDecorations(placed, this.ink());
+      g.innerHTML = drawDecorations(placed, this.ink(), false, Math.min(W, H));
       svg.appendChild(g);
       const at = placed[0];
       this.ghostBox.set({ x: at.x / W, y: at.y / H, w: at.w / W, h: at.h / H });
@@ -185,7 +195,7 @@ export class DecorationBoxes {
       rooted: !!item.rooted,
     };
     const holder = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    holder.innerHTML = drawDecorations([placed], this.ink());
+    holder.innerHTML = drawDecorations([placed], this.ink(), false, Math.min(W, H));
     const fresh = holder.firstElementChild;
     if (!fresh) return;
     fresh.setAttribute('data-decoration', String(index));

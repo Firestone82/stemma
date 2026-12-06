@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DECORATION_DENSITIES, DECORATION_INKS, DecorationDensity, DecorationInk, Orientation } from '../../../core/model/types';
+import { isLegacyKind } from '../../../core/poster/decoration-motifs';
 import { FIT_PAPER, PAPERS, PX_PER_MM } from '../../../core/poster/paper';
 import { I18n } from '../../../i18n/i18n';
 import { MessageKey } from '../../../i18n/locales';
@@ -41,6 +42,18 @@ export class PaperOptions {
 
   protected setDensity(density: DecorationDensity | 'off'): void {
     this.model.set({ showDecorations: density !== 'off', decorationDensity: density === 'off' || density === 'normal' ? undefined : density });
+  }
+
+  /** The page's ornaments are the first set's (a print saved before the chronicle set came): they can be swapped for the new set. */
+  protected readonly classic = computed(() => {
+    const settings = this.model.settings();
+    if (!settings.showDecorations) return false;
+    return settings.decorations ? settings.decorations.some((d) => isLegacyKind(d.kind)) : !!settings.classicDecorations;
+  });
+
+  /** The new set in place of the first one: the page places its ornaments from it afresh. */
+  protected useChronicle(): void {
+    this.model.set({ classicDecorations: undefined, decorations: undefined, showDecorations: true });
   }
 
   protected readonly papers = PAPERS;
