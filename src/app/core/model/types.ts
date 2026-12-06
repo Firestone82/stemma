@@ -311,6 +311,8 @@ export interface PrintSettings extends CardSettings {
   title?: string;
   /** Overrides the line under the title. */
   subtitle?: string;
+  /** A line of one's own under that one, across from the years (none when not set). */
+  titleNote?: string;
   /** The title across the top of the page, with the counts and the date beside it. */
   showTitle: boolean;
   /** The families' names with their shields. */

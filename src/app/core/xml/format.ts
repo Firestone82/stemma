@@ -64,6 +64,7 @@ export interface FormatVersion {
  *      and families were then, so that merging it back can tell which side changed what.
  *      sex="transgender" on <person> (an older app reads it as unknown), and formerGiven on <name>:
  *      a transgender person's original given name.
+ *      titleNote on <print>: a line of one's own under the line under the title.
  */
 export const CURRENT_FORMAT: FormatVersion = { major: 1, minor: 9 };
 

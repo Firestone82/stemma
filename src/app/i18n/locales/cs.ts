@@ -1101,6 +1101,8 @@ export const cs: Catalogue = {
   'print.boxDiscard': 'Zahodit',
   'print.subtitle': 'Řádek pod nadpisem',
   'print.subtitlePlaceholder': 'Generace a počet osob, doplní se samo',
+  'print.titleNote': 'Řádek pod ním',
+  'print.titleNotePlaceholder': 'Vlastní text, naproti letopočtům',
   'print.print': 'Tisk',
   'print.busy': 'Připravuji…',
   'print.wordHint': 'Uložit rody z tohoto tisku jako dokument Word',

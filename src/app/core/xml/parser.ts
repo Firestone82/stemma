@@ -213,6 +213,7 @@ const KNOWN = {
       'siblingsOnly',
       'title',
       'subtitle',
+      'titleNote',
       'showTitle',
       'showLegend',
       'showFrame',
@@ -459,6 +460,8 @@ class Reader {
     if (title?.trim()) print.title = title;
     const subtitle = el.getAttribute('subtitle');
     if (subtitle !== null) print.subtitle = subtitle;
+    const note = el.getAttribute('titleNote');
+    if (note?.trim()) print.titleNote = note;
     print.showTitle = boolAttr(el, 'showTitle', DEFAULT_PRINT.showTitle);
     print.showLegend = boolAttr(el, 'showLegend', DEFAULT_PRINT.showLegend);
     print.showFrame = boolAttr(el, 'showFrame', DEFAULT_PRINT.showFrame);

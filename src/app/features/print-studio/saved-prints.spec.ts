@@ -121,22 +121,23 @@ describe('print settings saved with the title and the families names placed by h
     TestBed.inject(I18n).setLanguage('en');
     store.load(sampleDocument());
     model.chooseMiddle('I3');
-    model.set({ title: 'For Anna', subtitle: 'Her family' });
+    model.set({ title: 'For Anna', subtitle: 'Her family', titleNote: 'Christmas 2026' });
     const box = { x: 0.6, y: 0.7, w: 0.3, h: 0.2 };
     model.stage({ legendBox: box, legendAlign: 'top', legendSize: 0.8, titleSize: 2.4, titleAnchor: 'top-left', legendGap: 1 });
     expect(model.savedDiffers()).toBe(false);
     model.saveForMiddle(false);
     const kept = model.saved()!;
-    expect([kept.title, kept.subtitle, kept.legendBox, kept.legendAlign, kept.legendSize, kept.titleSize, kept.titleAnchor, kept.legendGap]).toEqual([
-      'For Anna',
-      'Her family',
-      box,
-      'top',
-      0.8,
-      2.4,
-      'top-left',
-      1,
-    ]);
+    expect([
+      kept.title,
+      kept.subtitle,
+      kept.titleNote,
+      kept.legendBox,
+      kept.legendAlign,
+      kept.legendSize,
+      kept.titleSize,
+      kept.titleAnchor,
+      kept.legendGap,
+    ]).toEqual(['For Anna', 'Her family', 'Christmas 2026', box, 'top', 0.8, 2.4, 'top-left', 1]);
     expect(model.waiting()).toBe(false);
 
     // Moved again without applying: that is a change from what is kept.

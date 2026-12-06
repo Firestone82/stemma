@@ -16,6 +16,17 @@
       (input)="setText('subtitle', $event)"
     />
   </div>
+  <div class="field">
+    <label for="print-title-note">{{ t('print.titleNote') }}</label>
+    <input
+      id="print-title-note"
+      class="input"
+      autocomplete="off"
+      [value]="s.titleNote ?? ''"
+      [placeholder]="t('print.titleNotePlaceholder')"
+      (input)="setText('titleNote', $event)"
+    />
+  </div>
   <div class="studio-pair">
     <stemma-letter-size key="titleSize" />
     <fieldset class="studio-set" [disabled]="!onPaper()" [attr.title]="onPaper() ? null : t('print.why.fitPaper')">

@@ -47,6 +47,7 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   siblingsOnly: true,
   title: true,
   subtitle: true,
+  titleNote: true,
   showTitle: true,
   showLegend: true,
   legendHeading: true,

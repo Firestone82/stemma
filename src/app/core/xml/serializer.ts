@@ -209,6 +209,7 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['siblingsOnly', p.siblingsOnly ? 'true' : undefined],
     ['title', p.title],
     ['subtitle', p.subtitle],
+    ['titleNote', p.titleNote],
     ['showTitle', p.showTitle],
     ['showLegend', p.showLegend],
     ['showFrame', p.showFrame],

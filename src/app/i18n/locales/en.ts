@@ -1072,6 +1072,8 @@ export const en = {
   'print.boxDiscard': 'Discard',
   'print.subtitle': 'Line under the title',
   'print.subtitlePlaceholder': 'Generations and people, filled in for you',
+  'print.titleNote': 'Line under that one',
+  'print.titleNotePlaceholder': 'Your own words, across from the years',
   'print.print': 'Print',
   'print.busy': 'Preparing…',
   'print.wordHint': 'Save the families on this print as a Word document',

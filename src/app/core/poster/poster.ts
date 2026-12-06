@@ -448,6 +448,7 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
     legendAt: !settings.showLegend ? 'none' : settings.legendBox || settings.legendAnchor ? 'free' : 'below',
     title,
     subtitle: '',
+    note: settings.titleNote?.trim() ?? '',
     years: yearRange(doc),
     now,
     measure,
@@ -981,6 +982,7 @@ export function* posterSteps(input: PosterInput): Steps<PosterResult> {
   const allText = [
     title,
     ctx.subtitle,
+    ctx.note,
     language.drawn(now),
     ...unionWords,
     ...[...texts.values()].flatMap((t) => [t.given, t.surname, t.birth, t.dates, t.initials]),
