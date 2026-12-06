@@ -119,7 +119,7 @@ export const heritage = {
     /** How far the rules reach out from the middle to either side. */
     const reachOf = (r: Rect) => {
       const half = Math.min(titleWidth(c, titleFont), r.w * 0.5) / 2 + u * 2.4;
-      const longest = Math.max(c.subtitle ? c.measure(c.subtitle, wingFont) : 0, c.measure(drawn, wingFont), years ? c.measure(years, wingFont) : 0);
+      const longest = Math.max(...[c.subtitle, c.note, drawn, years].map((s) => (s ? c.measure(s, wingFont) : 0)));
       return Math.min(r.w * 0.47, half + Math.max(u * 24, longest + u * 7));
     };
     return {
@@ -136,9 +136,10 @@ export const heritage = {
         const ty = r.y + u * 1.4 + font.size * 0.9;
         let out = el('text', { x: cx, y: ty, 'text-anchor': 'middle', ...fontAttrs(font), fill: palette.accent }, titleText(c.title));
         // Double rules reach out from the title to both sides, a lozenge at the title and a dot at the far end.
-        // On the left wing how many generations and people; on the right when it was drawn, and the years under the rule.
+        // On the left wing how many generations and people, and a line of one's own under the rule; on the right
+        // when it was drawn, and the years under the rule.
         const half = Math.min(tw, maxText) / 2 + u * 2.4;
-        const longest = Math.max(c.subtitle ? c.measure(c.subtitle, wingFont) : 0, c.measure(drawn, wingFont), years ? c.measure(years, wingFont) : 0);
+        const longest = Math.max(...[c.subtitle, c.note, drawn, years].map((s) => (s ? c.measure(s, wingFont) : 0)));
         const reach = Math.min(r.w * 0.47, half + Math.max(u * 24, longest + u * 7));
         const ry = ty - font.size * 0.34;
         out += flank(cx - half, cx - reach, ry, u);
@@ -152,6 +153,7 @@ export const heritage = {
           return el('text', { x: cx + (side * (half + reach)) / 2, y, 'text-anchor': 'middle', ...fontAttrs(f), fill: palette.muted }, text(s));
         };
         out += wingText(c.subtitle, -1, false);
+        out += wingText(c.note, -1, true);
         out += wingText(drawn, 1, false);
         out += wingText(years, 1, true);
         out += divider(cx, ty + font.size * 0.2 + u * 1.6, u);

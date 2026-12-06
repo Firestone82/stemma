@@ -248,6 +248,25 @@ describe('the printed page', () => {
     expect(svg).toMatch(/>divorced</);
   });
 
+  it("writes a line of one's own under the counts, across from the years, only when there is one", () => {
+    const doc = sampleDocument();
+    const texts = (svg: string) =>
+      new Map([...svg.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)<\/text>/g)].map((m) => [m[3], { x: Number(m[1]), y: Number(m[2]) }]));
+    const plain = render(doc, { paper: 'A3', orientation: 'landscape' });
+    const p = render(doc, { paper: 'A3', orientation: 'landscape', titleNote: '  Made for Grandma  ' });
+    const all = texts(p.svg);
+    const note = all.get('Made for Grandma')!;
+    const counts = [...all.entries()].find(([t]) => /generations/.test(t))![1];
+    const years = [...all.entries()].find(([t]) => /^\d{4}\D+\d{4}$/.test(t))![1];
+    expect(note.x).toBeCloseTo(counts.x, 6);
+    expect(note.y).toBeGreaterThan(counts.y);
+    expect(note.y).toBeCloseTo(years.y, 6);
+    expect(note.x + years.x).toBeCloseTo(p.width, 0);
+    expect(plain.svg).not.toContain('Made for Grandma');
+    // The tree is laid out the same either way.
+    expect(p.cardMm).toEqual(plain.cardMm);
+  });
+
   it('puts the title where it was moved by hand, and gives the tree the room it took', () => {
     const doc = sampleDocument();
     const plain = render(doc, { paper: 'A3', orientation: 'landscape' });
