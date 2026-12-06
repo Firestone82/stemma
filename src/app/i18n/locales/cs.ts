@@ -953,9 +953,9 @@ export const cs: Catalogue = {
   'print.help.move.back': 'Přesunutá karta má v nabídce pravého tlačítka „Vrátit kartu na své místo“; poznámka pod stránkou vrátí všechny.',
   'print.help.snap.title': 'Přichytávání a vodítka',
   'print.help.snap.what':
-    'Přesouvaná karta se přichytí k okrajům a středům ostatních karet, doprostřed mezi dvě karty i na čáru, která vede kolem. Vodítka ukazují, k čemu se přichytila.',
+    'Přesouvaná karta se přichytí k okrajům a středům ostatních karet, doprostřed mezi dvě karty i na čáru, která vede kolem. Vodítko ukáže jen to nejbližší, k čemu se přichytila: kartu, čáru nebo mezeru.',
   'print.help.snap.gaps':
-    'Přichytí se také na obvyklou mezeru vedle karty nebo na stejně širokou mezeru, jaká už je mezi dvěma kartami. U každé mezery je její šířka v milimetrech.',
+    'Přichytí se také na obvyklou mezeru vedle karty nebo na stejně širokou mezeru, jaká už je mezi dvěma kartami. U každé mezery je její šířka v milimetrech; mezery širší než karta se nepřebírají.',
   'print.help.snap.alt':
     'S klávesou Alt kartu položíte volně: vodítka se ukazují dál, ale karta zůstane přesně tam, kam ji položíte. Stejně to platí pro ozdoby, rámeček se jmény i nadpis.',
   'print.help.lines.title': 'Čáry',

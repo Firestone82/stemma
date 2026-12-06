@@ -922,9 +922,9 @@ export const en = {
   'print.help.move.back': 'A moved card has "Put this card back in its place" in its right-click menu; the note under the page puts all of them back.',
   'print.help.snap.title': 'Snapping and guides',
   'print.help.snap.what':
-    'A card being moved snaps into line with the edges and middles of other cards, into the middle between two cards, and onto a line running past. Guides show what it snapped to.',
+    'A card being moved snaps into line with the edges and middles of other cards, into the middle between two cards, and onto a line running past. Only the guide to the nearest card, line or gap shows what it snapped to.',
   'print.help.snap.gaps':
-    'It also snaps to the usual gap beside a card, or to a gap as wide as one already between two cards. Each gap is labelled in millimetres.',
+    'It also snaps to the usual gap beside a card, or to a gap as wide as one already between two cards. Each gap is labelled in millimetres; gaps wider than a card are not matched.',
   'print.help.snap.alt':
     'Hold Alt to place freely: the guides still show, but the card stays exactly where you put it. The same goes for decorations and the names and title boxes.',
   'print.help.lines.title': 'Lines',
