@@ -1,9 +1,10 @@
 import { sampleDocument } from '../model/sample';
 import { TreeIndex } from '../model/tree-index';
 import { Layouter, WIDE } from './engine';
-import { addBend, applyBends, applyEnds, applyMoves, bent, endAt, endPoint, removeBend } from './moves';
+import { DocBuilder } from '../testing/fixtures';
+import { addBend, applyBends, applyEnds, applyMoves, bent, endAt, endPoint, holderKey, removeBend } from './moves';
 import { crossing } from './route';
-import { LAYOUT, LayoutCard, LayoutResult, Pt } from './types';
+import { LAYOUT, LayoutCard, LayoutLine, LayoutResult, Pt } from './types';
 
 function sample(): LayoutResult {
   const doc = sampleDocument();
@@ -15,6 +16,13 @@ function sample(): LayoutResult {
 const card = (l: LayoutResult, id: string) => l.cards.find((c) => c.personId === id && !c.ghost)!;
 /** On the edge of a card, or inside it (lines are drawn under the cards). */
 const reaches = (p: Pt, c: LayoutCard) => p.x > c.x - 1 && p.x < c.x + c.w + 1 && p.y > c.y - 1 && p.y < c.y + c.h + 1;
+/** Where a line from its parents now starts: where it did, or as far on as the question-mark card it hangs from went. */
+const startNow = (l: LayoutResult, moved: LayoutResult, line: LayoutLine): Pt => {
+  const was = l.placeholders.find((h) => h.familyId === line.familyId);
+  const now = moved.placeholders.find((h) => h.familyId === line.familyId);
+  const p = line.points[0];
+  return was && now ? { x: p.x + now.x - was.x, y: p.y + now.y - was.y } : p;
+};
 const straight = (points: readonly Pt[]) => points.slice(1).every((p, i) => Math.abs(p.x - points[i].x) < 0.01 || Math.abs(p.y - points[i].y) < 0.01);
 
 describe('cards moved by hand', () => {
@@ -133,7 +141,8 @@ describe('cards moved by hand', () => {
       const moved = applyMoves(l, new Map([['I3', d]]));
       const line = moved.lines.find((x) => x.key === 'F2|I3')!;
       const before = l.lines.find((x) => x.key === 'F2|I3')!;
-      expect(line.points[0]).toEqual(before.points[0]);
+      // From the question mark over I2 and I3, which keeps over the two.
+      expect(line.points[0]).toEqual(startNow(l, moved, before));
       expect(reaches(line.points.at(-1)!, card(moved, 'I3'))).toBe(true);
       expect(straight(line.points)).toBe(true);
       expect(crossing([line], moved.cards).size).toBe(0);
@@ -200,7 +209,7 @@ describe('cards moved by hand', () => {
       const moved = applyMoves(l, new Map([[line.childId, { x: 60, y: 40 }]]));
       const after = moved.lines.find((x) => x.key === line.key)!;
       expect(straight(after.points)).toBe(true);
-      expect(after.points[0]).toEqual(line.points[0]);
+      expect(after.points[0]).toEqual(startNow(l, moved, line));
       // Its first stretches lie along a brother's or sister's line, as far as it runs with it.
       const sib = moved.lines.filter((x) => x.familyId === line.familyId && x.key !== line.key);
       if (sib.some((x) => x.points.length > 2 && x.points[1].x === after.points[1].x && x.points[1].y === after.points[1].y)) branched++;
@@ -368,5 +377,67 @@ describe('where lines come into their cards, put there by hand', () => {
     expect(end.y).toBeCloseTo(child.y, 5);
     const at = (line.points.at(-1)!.x - child.x) / child.w;
     expect(applyEnds(l, new Map([[line.key, { side: 'top' as const, at }]]))).toBe(l);
+  });
+});
+
+describe('question-mark cards (parents nobody has entered)', () => {
+  /** Anna and Ben, whose parents are unknown, Anna with her husband and their child. */
+  function unknownParents(): LayoutResult {
+    const b = new DocBuilder();
+    b.person('A', 'Anna', 'Smith', 'female');
+    b.person('B', 'Ben', 'Smith', 'male');
+    b.person('H', 'Hugo', 'Ross', 'male');
+    b.person('K', 'Kim', 'Ross', 'female');
+    b.family('F0', [], ['A', 'B']);
+    b.family('F1', ['H', 'A'], ['K']);
+    const doc = b.build('Unknown parents');
+    const index = new TreeIndex(doc);
+    return new Layouter(index, LAYOUT, 'A', 'H').run(WIDE);
+  }
+  const holder = (l: LayoutResult) => l.placeholders.find((h) => h.familyId === 'F0')!;
+
+  it('follows its children: centred over them as they now stand, as far above the higher of them', () => {
+    const l = unknownParents();
+    expect(holder(l)).toBeDefined();
+    const ben = card(l, 'B');
+    // Ben dragged 100 aside and 30 down: the question mark goes as far across as the middle of the two, and as far
+    // down as the higher of them.
+    const moved = applyMoves(l, new Map([['B', { x: 100, y: 30 }]]));
+    const span = (r: LayoutResult) => {
+      const cs = [card(r, 'A'), card(r, 'B')];
+      return (Math.min(...cs.map((c) => c.x)) + Math.max(...cs.map((c) => c.x + c.w))) / 2;
+    };
+    const top = (r: LayoutResult) => Math.min(card(r, 'A').y, card(r, 'B').y);
+    expect(card(moved, 'B').x).toBeCloseTo(ben.x + 100, 5);
+    expect(holder(moved).x - holder(l).x).toBeCloseTo(span(moved) - span(l), 5);
+    expect(holder(moved).y - holder(l).y).toBeCloseTo(top(moved) - top(l), 5);
+    expect(holder(moved)).not.toEqual(holder(l));
+    // The lines from it still start on it.
+    for (const line of moved.lines.filter((x) => x.familyId === 'F0')) expect(reaches(line.points[0], { ...holder(moved), key: '', personId: '' })).toBe(true);
+    // Both children moved alike: it goes as far, and its lines whole.
+    const both = applyMoves(
+      l,
+      new Map([
+        ['A', { x: -50, y: 40 }],
+        ['B', { x: -50, y: 40 }],
+      ]),
+    );
+    expect(holder(both).x).toBeCloseTo(holder(l).x - 50, 5);
+    expect(holder(both).y).toBeCloseTo(holder(l).y + 40, 5);
+  });
+
+  it('is dragged by its own key, taking its children (and what hangs under them) along; alone, only itself', () => {
+    const l = unknownParents();
+    const moved = applyMoves(l, new Map([[holderKey('F0'), { x: 70, y: -20 }]]));
+    expect(holder(moved).x).toBeCloseTo(holder(l).x + 70, 5);
+    expect(holder(moved).y).toBeCloseTo(holder(l).y - 20, 5);
+    for (const id of ['A', 'B', 'H', 'K']) expect(card(moved, id).x).toBeCloseTo(card(l, id).x + 70, 5);
+    const alone = applyMoves(l, new Map([[holderKey('F0'), { x: 0, y: 0, sx: 70, sy: -20 }]]));
+    expect(holder(alone).x).toBeCloseTo(holder(l).x + 70, 5);
+    for (const id of ['A', 'B']) expect(card(alone, id)).toEqual(card(l, id));
+    for (const line of alone.lines.filter((x) => x.familyId === 'F0')) {
+      expect(reaches(line.points[0], { ...holder(alone), key: '', personId: '' })).toBe(true);
+      expect(straight(line.points)).toBe(true);
+    }
   });
 });

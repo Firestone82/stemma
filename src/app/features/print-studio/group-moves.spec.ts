@@ -27,4 +27,10 @@ describe('leaders', () => {
     const without = new Set([...shown].filter((id) => id !== 'I22' && id !== 'I26'));
     expect(leaders(index, without, ['I29', 'I11'])).toEqual(['I29', 'I11']);
   });
+
+  it('moves the children under a question-mark card with it, and the card itself', () => {
+    // I3 hangs under the question mark of F2 (parents nobody has entered).
+    expect(leaders(index, shown, ['I3', '?F2'])).toEqual(['?F2']);
+    expect(leaders(index, shown, ['?F2', 'I3'])).toEqual(['?F2']);
+  });
 });

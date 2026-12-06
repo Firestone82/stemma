@@ -1,3 +1,4 @@
+import { isHolderKey } from '../../core/layout/moves';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Icon } from '../../shared/icon/icon';
@@ -174,14 +175,15 @@ export class PrintStudio {
 
   protected openMenu(at: CardMenuAsk): void {
     this.closeMenus();
-    this.menu.set({ id: at.personId, name: this.model.nameOf(at.personId), x: at.x, y: at.y, selected: at.selected });
+    const name = isHolderKey(at.personId) ? this.t('print.menu.holder') : this.model.nameOf(at.personId);
+    this.menu.set({ id: at.personId, name, x: at.x, y: at.y, selected: at.selected });
   }
 
   /** How many cards are selected with the menu's card, when more than it: they can be left out together. */
   protected readonly menuOthers = computed(() => {
     const m = this.menu();
     const centre = this.model.centerId();
-    const ids = m?.selected.filter((id) => id !== centre) ?? [];
+    const ids = m?.selected.filter((id) => id !== centre && !isHolderKey(id)) ?? [];
     return m && m.selected.length > 1 && ids.length ? ids.length : 0;
   });
 
@@ -189,7 +191,7 @@ export class PrintStudio {
     const m = this.menu();
     this.menu.set(null);
     const centre = this.model.centerId();
-    for (const id of m?.selected ?? []) if (id !== centre) this.model.omit(id);
+    for (const id of m?.selected ?? []) if (id !== centre && !isHolderKey(id)) this.model.omit(id);
   }
 
   /** The title or the families' names placed by hand in the page (or put back): waiting, with the other changes that wait, until applied. */
@@ -214,7 +216,7 @@ export class PrintStudio {
   /** Who each of the menu's choices would bring onto the print, with how many; none when it would bring nobody. */
   protected readonly menuAdd = computed(() => {
     const m = this.menu();
-    if (!m) return [];
+    if (!m || isHolderKey(m.id)) return [];
     const ids = this.model.addable(m.id);
     const labels: Record<Addable, MessageKey> = { parents: 'print.menu.addParents', siblings: 'print.menu.addSiblings', family: 'print.menu.addFamily' };
     // A choice that brings no more than the one before it is left out.
@@ -240,6 +242,9 @@ export class PrintStudio {
     this.menu.set(null);
     if (m) this.model.flip(m.id);
   }
+
+  /** Whether the menu is that of a question-mark card (parents nobody has entered): it can only be moved, or put back. */
+  protected readonly menuHolder = computed(() => isHolderKey(this.menu()?.id ?? ''));
 
   protected unmove(): void {
     const m = this.menu();

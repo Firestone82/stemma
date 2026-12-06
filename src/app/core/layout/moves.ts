@@ -12,7 +12,15 @@
 import { separate } from './lanes';
 import { LineEnd, LineEndSide } from '../model/types';
 import { Arrive, CLEARANCE, crossing, reroute as routeLines } from './route';
-import { LayoutCard, LayoutLine, LayoutResult, LayoutUnion, Pt } from './types';
+import { LayoutCard, LayoutLine, LayoutPlaceholder, LayoutResult, LayoutUnion, Pt } from './types';
+
+/**
+ * The key a question-mark card (parents nobody has entered yet) is moved by in `moves` and known by on the page:
+ * its family's id after a question mark, which no person's id starts with.
+ */
+export const holderKey = (familyId: string) => `?${familyId}`;
+/** Whether a key in `moves` (or on the page) is that of a question-mark card. */
+export const isHolderKey = (key: string) => key.startsWith('?');
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.6;
 const level = (a: Pt, b: Pt) => near(a.y, b.y) && !near(a.x, b.x);
@@ -164,7 +172,13 @@ function offsets(layout: LayoutResult, moves: ReadonlyMap<string, Move>): Map<La
   };
   const inherited = new Map<LayoutCard, Pt>();
   const total = (c?: LayoutCard): Pt => (c ? add(own(c) ?? ZERO, inherited.get(c) ?? ZERO) : ZERO);
+  const holders = new Set(layout.placeholders.map((h) => h.familyId));
   const markerShift = (familyId: string, parent?: LayoutCard): Pt => {
+    // Under a question-mark card: as far as it was moved by hand (not alone).
+    if (holders.has(familyId)) {
+      const m = moves.get(holderKey(familyId));
+      return m ? { x: m.x, y: m.y } : ZERO;
+    }
     const u = unions.get(familyId);
     const [ca, cb] = ends.get(familyId) ?? [];
     if (!u) return total(parent);
@@ -214,17 +228,57 @@ function offsets(layout: LayoutResult, moves: ReadonlyMap<string, Move>): Map<La
   return out;
 }
 
-/** The layout with the cards in `moves` (by person, how far from where they were put) moved, what hangs under them with them, and their lines led after them. */
+/**
+ * How far each question-mark card goes, by its family: it keeps to its children wherever they went, centred over
+ * them as it was (as far across as the middle of the row of them went) and as far above the nearest of them;
+ * and as far again as it was moved on its own. With none of its children on the page, as far as it was moved.
+ */
+function holderOffsets(layout: LayoutResult, moves: ReadonlyMap<string, Move>, moved: readonly LayoutCard[]): Map<string, Pt> {
+  const out = new Map<string, Pt>();
+  for (const h of layout.placeholders) {
+    const m = moves.get(holderKey(h.familyId));
+    const kids: { was: LayoutCard; now: LayoutCard }[] = [];
+    layout.lines.forEach((l) => {
+      if (l.familyId !== h.familyId) return;
+      const end = l.points[l.points.length - 1];
+      const i = layout.cards.findIndex((c) => end.x > c.x - 0.6 && end.x < c.x + c.w + 0.6 && end.y > c.y - 0.6 && end.y < c.y + c.h + 0.6);
+      if (i >= 0 && !kids.some((k) => k.was === layout.cards[i])) kids.push({ was: layout.cards[i], now: moved[i] });
+    });
+    let d: Pt;
+    if (kids.length) {
+      const span = (cs: readonly LayoutCard[]) => (Math.min(...cs.map((c) => c.x)) + Math.max(...cs.map((c) => c.x + c.w))) / 2;
+      const top = (cs: readonly LayoutCard[]) => Math.min(...cs.map((c) => c.y));
+      const was = kids.map((k) => k.was);
+      const now = kids.map((k) => k.now);
+      d = { x: span(now) - span(was), y: top(now) - top(was) };
+    } else d = m ? { x: m.x, y: m.y } : ZERO;
+    d = add(d, { x: m?.sx ?? 0, y: m?.sy ?? 0 });
+    if (Math.abs(d.x) > 0.01 || Math.abs(d.y) > 0.01) out.set(h.familyId, d);
+  }
+  return out;
+}
+
+/**
+ * The layout with the cards in `moves` (by person, how far from where they were put) moved, what hangs under them
+ * with them, and their lines led after them. A question-mark card is moved by holderKey: what hangs under it goes
+ * with it, and it keeps to its children wherever they go (see holderOffsets).
+ */
 export function applyMoves(layout: LayoutResult, moves: ReadonlyMap<string, Move>, clearance?: number): LayoutResult {
-  if (!layout.cards.some((c) => !c.ghost && moves.has(c.personId))) return layout;
+  const holderMoved = layout.placeholders.some((h) => moves.has(holderKey(h.familyId)));
+  if (!holderMoved && !layout.cards.some((c) => !c.ghost && moves.has(c.personId))) return layout;
   const shift = offsets(layout, moves);
   const by = (c?: LayoutCard): Pt | undefined => (c ? shift.get(c) : undefined);
   const cards = layout.cards.map((c) => {
     const d = by(c);
     return d ? { ...c, x: c.x + d.x, y: c.y + d.y } : c;
   });
+  const holderShift = holderOffsets(layout, moves, cards);
+  const placeholders: LayoutPlaceholder[] = layout.placeholders.map((h) => {
+    const d = holderShift.get(h.familyId);
+    return d ? { ...h, x: h.x + d.x, y: h.y + d.y } : h;
+  });
   // The line between two partners, with their marker: each end goes with its card.
-  const shifted = new Map<string, Pt>();
+  const shifted = new Map<string, Pt>(holderShift);
   const unions: LayoutUnion[] = layout.unions.map((u) => {
     const ca = cardAt(layout.cards, u.line[0]);
     const cb = cardAt(layout.cards, u.line[u.line.length - 1]);
@@ -263,21 +317,21 @@ export function applyMoves(layout: LayoutResult, moves: ReadonlyMap<string, Move
   layout.lines.forEach((l, i) => {
     if (lines[i] !== l) again.add(l.key);
   });
-  for (const key of crossing(lines, cards, layout.placeholders)) if (!was.has(key)) again.add(key);
-  const led = again.size ? routeLines(lines, again, cards, layout.placeholders, clearance, unions) : lines;
+  for (const key of crossing(lines, cards, placeholders)) if (!was.has(key)) again.add(key);
+  const led = again.size ? routeLines(lines, again, cards, placeholders, clearance, unions) : lines;
   // Where a line led again still runs along a line of another family, one of them moves into a lane beside it.
-  const routed = again.size ? separate(led, unions, [...cards, ...layout.placeholders], Math.max(5, Math.min(8, ((clearance ?? CLEARANCE) * 2) / 3))) : led;
+  const routed = again.size ? separate(led, unions, [...cards, ...placeholders], Math.max(5, Math.min(8, ((clearance ?? CLEARANCE) * 2) / 3))) : led;
   let x0 = layout.bounds.x;
   let y0 = layout.bounds.y;
   let x1 = layout.bounds.x + layout.bounds.w;
   let y1 = layout.bounds.y + layout.bounds.h;
-  for (const c of cards) {
+  for (const c of [...cards, ...placeholders]) {
     x0 = Math.min(x0, c.x);
     y0 = Math.min(y0, c.y);
     x1 = Math.max(x1, c.x + c.w);
     y1 = Math.max(y1, c.y + c.h);
   }
-  return { ...layout, cards, unions, lines: routed, bounds: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+  return { ...layout, cards, placeholders, unions, lines: routed, bounds: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
 }
 
 /** Which way a line runs into a card's side (see route's Arrive). */

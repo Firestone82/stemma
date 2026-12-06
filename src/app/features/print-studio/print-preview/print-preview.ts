@@ -1,3 +1,4 @@
+import { isHolderKey } from '../../../core/layout/moves';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Anchor, DecorationInk, DecorationPlace, LegendBox, LineEnd, PrintSettings } from '../../../core/model/types';
 import { NamesStyle, PosterResult } from '../../../core/poster/poster';
@@ -364,7 +365,12 @@ export class PrintPreview {
     const p = new DOMPoint(clientX, clientY).matrixTransform(inverse);
     // No wider than a few cards: a click far out in the margin picks nothing.
     const widest = (this.cardUnits()?.w ?? 188) * 3;
-    const found = gapAt(page.cards, p, widest + GAP_WIDEST);
+    // A question-mark card has no gap of its own to widen: the gap is that between the cards either side of it.
+    const found = gapAt(
+      page.cards.filter((c) => !isHolderKey(c.personId)),
+      p,
+      widest + GAP_WIDEST,
+    );
     if (!found) return false;
     const by = this.gaps()[gapKey(found.a, found.b)] ?? 0;
     if (found.to - found.from - by > widest) return false;
