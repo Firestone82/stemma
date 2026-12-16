@@ -186,6 +186,8 @@ const KNOWN = {
       'withPartner',
       'wholeFamily',
       'targetCouple',
+      'layoutOf',
+      'sharedWith',
       'tight',
       'cardGap',
       'lineGap',
@@ -466,6 +468,14 @@ class Reader {
     const partner = el.getAttribute('partner')?.trim();
     if (!boolAttr(el, 'withPartner', true)) print.partnerId = null;
     else if (partner) print.partnerId = partner;
+    // "I3 I4": laid out as that couple's print ("I3 -": with nobody beside them; "I3": the partner chosen by the page).
+    const [layoutCenter, layoutPartner] = (el.getAttribute('layoutOf') ?? '').split(/\s+/).filter(Boolean);
+    if (layoutCenter && print.centerId) {
+      print.layoutOf = { centerId: layoutCenter };
+      if (layoutPartner) print.layoutOf.partnerId = layoutPartner === '-' ? null : layoutPartner;
+    }
+    const sharedWith = [...new Set((el.getAttribute('sharedWith') ?? '').split(/\s+/).filter(Boolean))];
+    if (sharedWith.length && print.centerId) print.sharedWith = sharedWith;
     print.ancestors = this.reachAttr(el, 'ancestors', DEFAULT_PRINT.ancestors);
     print.descendants = this.reachAttr(el, 'descendants', DEFAULT_PRINT.descendants);
     print.branches = this.reachAttr(el, 'branches', DEFAULT_PRINT.branches);

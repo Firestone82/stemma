@@ -61,6 +61,8 @@ export interface FormatVersion {
  *      showRelationships on <view> again: how everyone is related to the person in the middle, on the
  *      chart's cards (the chart is drawn the same whoever that is).
  *      <savedPrints>: print settings kept for couples and sets of target families, a <print> for each.
+ *      layoutOf on <print> (laid out as another couple's print, only the highlight its own) and
+ *      sharedWith on a saved <print> (the couples, by family, whose prints share its layout).
  *      <part>: in a file holding a part of a tree taken out to be filled in elsewhere, how its people
  *      and families were then, so that merging it back can tell which side changed what.
  *      sex="transgender" on <person> (an older app reads it as unknown), and formerGiven on <name>:

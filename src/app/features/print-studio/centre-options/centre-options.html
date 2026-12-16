@@ -113,7 +113,7 @@
     }
     <button type="button" class="btn small danger" (click)="model.forgetSaved()">
       <stemma-icon name="trash" [size]="15" />
-      {{ t('print.saveForget') }}
+      {{ t(model.layoutNames().length ? 'print.shareStop' : 'print.saveForget') }}
     </button>
   } @else {
     <span id="print-saved-note" class="note hint">{{ t(model.wholeFamily() ? 'print.saveHintWhole' : 'print.saveHint') }}</span>
@@ -123,6 +123,30 @@
     </button>
   }
 </div>
+@if (model.layoutNames().length) {
+  <div class="shared" role="group" aria-labelledby="print-layout-of">
+    <span id="print-layout-of" class="note hint">{{ t('print.layoutOf', { name: model.layoutNames().join(' & ') }) }}</span>
+    <button type="button" class="btn small" [title]="t('print.ownLayoutHint')" (click)="model.ownLayout()">{{ t('print.ownLayout') }}</button>
+  </div>
+} @else if (model.saved() && !model.wholeFamily()) {
+  <div class="shared field" role="group" aria-labelledby="print-share-label">
+    <label id="print-share-label" for="print-share">{{ t('print.shareWith') }}</label>
+    @if (model.sharedCouples().length) {
+      <ul class="chips" [attr.aria-label]="t('print.sharedWith')">
+        @for (c of model.sharedCouples(); track c.id) {
+          <li class="chip">
+            <button type="button" class="btn small ghost link" [title]="t('print.shareShow')" (click)="model.showCouple(c.partners)">{{ c.label }}</button>
+            <button type="button" class="btn icon small ghost" [attr.aria-label]="t('print.shareRemove', { name: c.label })" (click)="model.unshare(c.id)">
+              <stemma-icon name="close" [size]="13" />
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    <stemma-search-select inputId="print-share" [options]="shareOptions()" [value]="''" [disabled]="!shareOptions().length" (valueChange)="share($event)" />
+    <span class="hint">{{ t('print.shareHint') }}</span>
+  </div>
+}
 <div class="studio-part" role="group" aria-labelledby="print-g-arrange">
   <h4 id="print-g-arrange">{{ t('print.arrange') }}</h4>
   @for (o of arrangement(); track o.key) {

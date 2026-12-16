@@ -263,6 +263,13 @@ export interface LineEnd {
   at: number;
 }
 
+/** The couple a print's layout is shared from (PrintSettings.layoutOf): as their saved print names them. */
+export interface LayoutCouple {
+  centerId: string;
+  /** Their partner beside them; chosen automatically when undefined, nobody when null. */
+  partnerId?: string | null;
+}
+
 /** How a family's children stand on a print when arranged by hand (PrintSettings.siblingPlans). */
 export type SiblingPlan = 'row' | 'column';
 export const SIBLING_PLANS: readonly SiblingPlan[] = ['row', 'column'];
@@ -277,6 +284,17 @@ export interface PrintSettings extends CardSettings {
   targetCoupleId?: string;
   /** Their partner beside them. Chosen automatically when undefined; null for nobody. */
   partnerId?: string | null;
+  /**
+   * The layout of another couple's saved print, shared with this couple (see `sharedWith`): the page reaches as far
+   * and is laid out around them, with their cards moved and lines led by hand, and only the frame and the coloured
+   * lines are this couple's (centerId, partnerId). Their own layout when not set.
+   */
+  layoutOf?: LayoutCouple;
+  /**
+   * Only in a saved print (TreeDocument.savedPrints) of a couple: the other couples, by family id, who use its layout,
+   * each highlighted on it in turn (see `layoutOf`). Saving the print of any of them saves this one.
+   */
+  sharedWith?: readonly string[];
   /** Families as close together as they go, with the least room between cards and lines: bigger cards, a busier page. */
   tight: boolean;
   /**

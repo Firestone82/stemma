@@ -9,6 +9,7 @@ import {
   savedPrintForCouple,
   savedPrintForFamilies,
   savedPrintOf,
+  sharePrint,
   updatePrint,
   useSavedPrint,
 } from '../../core/model/operations';
@@ -58,6 +59,7 @@ const RELAYOUT = new Set<keyof PrintSettings>([
   'centerId',
   'targetCoupleId',
   'partnerId',
+  'layoutOf',
   'families',
   'ancestors',
   'descendants',
@@ -480,9 +482,9 @@ export class PrintModel {
     const rest = added.filter((id) => id !== personId);
     this.set({ added: rest.length ? rest : undefined }, `print add ${++this.stepCount}`);
     const p = this.poster();
-    if (!p || (!p.centerId && !this.wholeFamily())) return;
+    if (!p || (!p.around && !this.wholeFamily())) return;
     const omitted = new Set(this.ui.printOmitted());
-    const scope = scopeDocument(this.store.doc(), this.store.index(), scopeOptions(this.settings(), p.centerId ?? '', p.partnerId, omitted));
+    const scope = scopeDocument(this.store.doc(), this.store.index(), scopeOptions(this.settings(), p.around?.centerId ?? '', p.around?.partnerId, omitted));
     if (scope.people.has(personId)) this.ui.omitFromPrint([personId]);
   }
 
@@ -798,8 +800,10 @@ export class PrintModel {
   /** How many generations there are above and below the couple in the whole tree. */
   readonly depth = computed(() => {
     const index = this.store.index();
-    const centerId = this.centerId();
-    const partnerId = this.poster()?.partnerId;
+    // Around the couple the page reaches out from (another, when their layout is shared with this one).
+    const around = this.poster()?.around;
+    const centerId = around?.centerId ?? this.centerId();
+    const partnerId = around ? around.partnerId : this.poster()?.partnerId;
     const roots = [centerId, partnerId].filter((x): x is string => !!x);
     // A former partner's side goes no further up than their parents.
     const couple = centerId && partnerId ? index.familyBetween(centerId, partnerId) : undefined;
@@ -818,9 +822,9 @@ export class PrintModel {
   /** How many people each step of the Relatives setting puts on the page, with the generations chosen. */
   readonly relativesCounts = computed<Readonly<Record<Relatives, number>> | null>(() => {
     const p = this.poster();
-    if (!p?.centerId) return null;
+    if (!p?.around) return null;
     const s = this.settings();
-    const around = { centerId: p.centerId, partnerId: p.partnerId, ancestors: s.ancestors, descendants: s.descendants, nearFormerPartner: true };
+    const around = { centerId: p.around.centerId, partnerId: p.around.partnerId, ancestors: s.ancestors, descendants: s.descendants, nearFormerPartner: true };
     const counts = {} as Record<Relatives, number>;
     for (const r of RELATIVES) counts[r] = scopeDocument(this.store.doc(), this.store.index(), { ...around, ...relativesSettings(r) }).people.size;
     return counts;
@@ -1072,7 +1076,10 @@ export class PrintModel {
   /** The print settings kept for the couple in the middle, if any. */
   readonly saved = computed(() => {
     const kept = this.kept();
-    return kept ? ({ ...DEFAULT_PRINT, ...kept } as PrintSettings) : undefined;
+    if (!kept) return undefined;
+    // Who the layout is shared with is the saved print's, not a setting of the print at hand.
+    const { sharedWith: _shared, ...settings } = kept;
+    return { ...DEFAULT_PRINT, ...settings } as PrintSettings;
   });
   /** Who the kept settings are for: the person in the middle, and their partner when the page shows one. */
   readonly savedNames = computed(() => {
@@ -1105,6 +1112,87 @@ export class PrintModel {
   forgetSaved(): void {
     const kept = this.kept();
     if (kept) this.store.update((doc) => forgetPrintFor(doc, kept), 'print forget');
+  }
+
+  /** The couple whose layout this print has (PrintSettings.layoutOf), by name; empty for its own. */
+  readonly layoutNames = computed(() => {
+    const of = this.settings().layoutOf;
+    if (!of || this.wholeFamily()) return [];
+    const partnerId = this.poster()?.around?.centerId === of.centerId ? this.poster()?.around?.partnerId : of.partnerId;
+    return [of.centerId, partnerId].filter((id): id is string => !!id).map((id) => this.nameOf(id));
+  });
+
+  /** The couple's print of the one in the middle, as it is kept, when it has its own layout and is kept. */
+  private readonly ownKept = computed(() => {
+    const kept = this.kept();
+    return kept && kept.centerId && !kept.layoutOf ? kept : undefined;
+  });
+
+  /** The couples this print's layout is shared with (PrintSettings.sharedWith), by family. */
+  readonly sharedCouples = computed(() => {
+    const index = this.store.index();
+    return (this.ownKept()?.sharedWith ?? [])
+      .map((id) => index.family(id))
+      .filter((f) => !!f && f.partners.length === 2)
+      .map((f) => ({ id: f!.id, partners: f!.partners, label: f!.partners.map((id) => this.nameOf(id)).join(' & ') }));
+  });
+
+  /** Couples on this print it could share its layout with: both of them on the page, not the couple in the middle. */
+  readonly shareChoices = computed(() => {
+    const kept = this.ownKept();
+    const p = this.poster();
+    if (!kept || !p?.centerId) return [];
+    const shown = new Set(p.shown);
+    const shared = new Set(kept.sharedWith ?? []);
+    const doc = this.store.doc();
+    return doc.families
+      .filter((f) => f.partners.length === 2 && f.partners.every((id) => shown.has(id)) && !shared.has(f.id))
+      .filter((f) => !(f.partners.includes(p.centerId!) && (!p.partnerId || f.partners.includes(p.partnerId))))
+      .map((f) => ({
+        id: f.id,
+        label: f.partners.map((id) => this.nameOf(id)).join(' & '),
+        // Saving a print of their own was done: sharing takes its place.
+        kept: !!savedPrintForCouple(doc, f.partners[0], f.partners[1]),
+      }))
+      .sort((a, b) => this.i18n.compare(a.label, b.label));
+  });
+
+  /**
+   * The print as it is now kept for the couple in the middle (as Save does), and its layout shared with another couple
+   * (their family): their print is this one with them highlighted.
+   */
+  shareWith(familyId: string, file = true): void {
+    if (!this.ownKept()) return;
+    this.applyStaged();
+    const keep = this.toKeep();
+    this.store.update((doc) => sharePrint(savePrintFor(doc, keep), keep, familyId), 'print share');
+    if (file) void this.injector.get(DocumentActions).saveXml();
+  }
+
+  /** The layout no longer shared with this couple (their family). */
+  unshare(familyId: string): void {
+    const kept = this.ownKept();
+    if (kept) this.store.update((doc) => sharePrint(doc, kept, familyId, false), 'print share');
+  }
+
+  /** The print of a couple this one's layout is shared with: them in the middle, highlighted on the same layout. */
+  showCouple(partners: readonly string[]): void {
+    const [centerId, partnerId] = partners;
+    const kept = savedPrintForCouple(this.store.doc(), centerId, partnerId);
+    if (!kept) return;
+    this.staged.set({});
+    this.useKept(kept, 'print');
+    this.ui.printEdited();
+  }
+
+  /**
+   * The print of the couple in the middle laid out as they are on their own (not as another couple's, whose
+   * layout was shared with them): sharing with them stops, and the cards moved and lines led by hand go.
+   */
+  ownLayout(): void {
+    const kept = this.kept();
+    if (kept?.layoutOf) this.store.update((doc) => forgetPrintFor(doc, kept), 'print own layout');
+    this.set({ layoutOf: undefined }, 'print own layout');
   }
 
   /** The print back as it was kept for the couple in the middle. */
@@ -1167,7 +1255,11 @@ export class PrintModel {
     // A setting that lays the tree out anew: cards moved and lines led by hand were for the old layout, and go
     // (in the same step, so undoing the change brings them back).
     const s = this.settings();
-    const relayout = (Object.keys(patch) as (keyof PrintSettings)[]).some((k) => RELAYOUT.has(k) && JSON.stringify(patch[k]) !== JSON.stringify(s[k]));
+    // With a layout shared from another couple, who is highlighted does not change it.
+    const highlightOnly = (k: keyof PrintSettings) => !!s.layoutOf && !('layoutOf' in patch) && (k === 'centerId' || k === 'partnerId');
+    const relayout = (Object.keys(patch) as (keyof PrintSettings)[]).some(
+      (k) => RELAYOUT.has(k) && !highlightOnly(k) && JSON.stringify(patch[k]) !== JSON.stringify(s[k]),
+    );
     if (relayout && (s.moves || s.lineBends || s.lineEnds)) patch = { ...patch, moves: undefined, lineBends: undefined, lineEnds: undefined };
     this.store.update((doc) => updatePrint(doc, patch), step);
     this.ui.printEdited();

@@ -19,6 +19,7 @@ import {
   LifeEvent,
   Person,
   PersonName,
+  LayoutCouple,
   PrintSettings,
   Sex,
   TreeDocument,
@@ -583,7 +584,7 @@ export function savedPrintForFamilies(doc: TreeDocument, families?: readonly str
 export function savedPrintOf(doc: TreeDocument, personId: string | null): PrintSettings | undefined {
   const saved = doc.savedPrints ?? [];
   if (personId === null) return savedPrintForFamilies(doc);
-  const found = saved.find((s) => s.centerId === personId) ?? saved.find((s) => keptFor(s, personId));
+  const found = saved.find((s) => s.centerId === personId) ?? saved.find((s) => keptFor(s, personId)) ?? (personId ? sharedPrintFor(doc, personId) : undefined);
   if (found || !personId) return found;
   // Kept without naming the partner (the page chose them): for any partner of the one it was kept for.
   const partners = new Set(doc.families.filter((f) => f.partners.includes(personId)).flatMap((f) => f.partners));
@@ -601,8 +602,110 @@ export function savedPrintForCouple(doc: TreeDocument, centerId: string | null, 
   const key = coupleKey(centerId, partnerId);
   return (
     saved.find((s) => s.partnerId !== undefined && coupleKey(s.centerId, s.partnerId) === key) ??
+    sharedPrintFor(doc, centerId, partnerId) ??
     saved.find((s) => s.partnerId === undefined && (s.centerId === centerId || (!!partnerId && s.centerId === partnerId)))
   );
+}
+
+/** The families of two partners the person is one of (with this partner, when named). */
+function coupleFamilies(doc: TreeDocument, personId: string, partnerId?: string): Family[] {
+  return doc.families.filter((f) => f.partners.length === 2 && f.partners.includes(personId) && (!partnerId || f.partners.includes(partnerId)));
+}
+
+/**
+ * Another couple's saved print shared with this one (PrintSettings.sharedWith), as this couple's: the same
+ * settings with them highlighted, laid out as the couple it was saved for (PrintSettings.layoutOf). With no partner
+ * named, shared with any couple of theirs.
+ */
+export function sharedPrintFor(doc: TreeDocument, centerId: string, partnerId?: string | null): PrintSettings | undefined {
+  if (partnerId === null) return undefined;
+  for (const family of coupleFamilies(doc, centerId, partnerId)) {
+    const owner = doc.savedPrints?.find((s) => !!s.centerId && s.sharedWith?.includes(family.id));
+    if (owner)
+      return borrowedPrint(
+        owner,
+        centerId,
+        family.partners.find((p) => p !== centerId)!,
+      );
+  }
+  return undefined;
+}
+
+/**
+ * Everyone in the couples a couple's saved print shares its layout with (PrintSettings.sharedWith), for the page to
+ * keep room round each of them for the frame it has on their print: the page is then the same for all of them.
+ */
+export function layoutSharers(doc: TreeDocument, centerId: string, partnerId?: string): string[] {
+  const key = coupleKey(centerId, partnerId);
+  const owner = doc.savedPrints?.find(
+    (s) => !!s.centerId && !!s.sharedWith?.length && (coupleKey(s.centerId, s.partnerId) === key || (s.partnerId === undefined && s.centerId === centerId)),
+  );
+  const shared = new Set(owner?.sharedWith);
+  return doc.families.filter((f) => shared.has(f.id)).flatMap((f) => f.partners);
+}
+
+/** A saved print as the print of another couple it is shared with: theirs to highlight, its layout. */
+function borrowedPrint(owner: PrintSettings, centerId: string, partnerId: string): PrintSettings {
+  const { sharedWith: _shared, ...settings } = owner;
+  const layoutOf: LayoutCouple = { centerId: owner.centerId! };
+  if (owner.partnerId !== undefined) layoutOf.partnerId = owner.partnerId;
+  return { ...settings, centerId, partnerId, layoutOf };
+}
+
+/** The saved print of the couple a layout is shared from, by its place among the saved prints (-1 when none). */
+function ownerIndex(saved: readonly PrintSettings[], of: LayoutCouple): number {
+  const key = coupleKey(of.centerId, of.partnerId);
+  const exact = saved.findIndex((s) => !!s.centerId && s.partnerId === of.partnerId && coupleKey(s.centerId, s.partnerId) === key);
+  return exact >= 0 ? exact : saved.findIndex((s) => s.centerId === of.centerId && s.partnerId === undefined);
+}
+
+/** The family of the couple a print is highlighting, when it is a couple's print with both partners named. */
+function printFamily(doc: TreeDocument, settings: PrintSettings): Family | undefined {
+  if (!settings.centerId || !settings.partnerId) return undefined;
+  return coupleFamilies(doc, settings.centerId, settings.partnerId)[0];
+}
+
+/**
+ * Shares a couple's saved print (`owner`, as kept) with another couple (their family), or stops sharing it: their
+ * print then is this one with them highlighted (see sharedPrintFor). What was kept for that couple on its own goes,
+ * and so does sharing with them from any other print.
+ */
+export function sharePrint(doc: TreeDocument, owner: PrintSettings, familyId: string, on = true): TreeDocument {
+  if (!owner.centerId) return doc;
+  const family = doc.families.find((f) => f.id === familyId);
+  if (!family || family.partners.length !== 2) return doc;
+  const of: LayoutCouple = { centerId: owner.centerId, partnerId: owner.partnerId };
+  if (owner.partnerId === undefined) delete of.partnerId;
+  let saved = [...(doc.savedPrints ?? [])];
+  const at = ownerIndex(saved, of);
+  if (at < 0) return doc;
+  const kept = saved[at];
+  if (on) {
+    const [a, b] = family.partners;
+    const own = (s: PrintSettings) => s !== kept && !!s.centerId && s.partnerId !== undefined && coupleKey(s.centerId, s.partnerId) === coupleKey(a, b);
+    const elsewhere = (s: PrintSettings): PrintSettings =>
+      s === kept || !s.sharedWith?.includes(familyId)
+        ? s
+        : withShared(
+            s,
+            s.sharedWith.filter((id) => id !== familyId),
+          );
+    saved = saved.filter((s) => !own(s)).map(elsewhere);
+    const i = saved.indexOf(kept);
+    saved[i] = withShared(kept, [...new Set([...(kept.sharedWith ?? []), familyId])]);
+  } else {
+    saved[at] = withShared(
+      kept,
+      (kept.sharedWith ?? []).filter((id) => id !== familyId),
+    );
+  }
+  return { ...doc, savedPrints: saved };
+}
+
+function withShared(s: PrintSettings, sharedWith: readonly string[]): PrintSettings {
+  const next: PrintSettings = { ...s, sharedWith };
+  if (!sharedWith.length) delete next.sharedWith;
+  return next;
 }
 
 /**
@@ -612,18 +715,43 @@ export function savedPrintForCouple(doc: TreeDocument, centerId: string | null, 
  */
 export function savePrintFor(doc: TreeDocument, settings: PrintSettings): TreeDocument {
   if (!settings.centerId && settings.centerId !== null) return doc;
+  if (settings.centerId && settings.layoutOf) return saveSharedPrint(doc, settings, settings.layoutOf);
   const key = coupleKey(settings.centerId, settings.partnerId);
   const familyKey = printFamilyKey(settings.families);
   const same = (s: PrintSettings) =>
     settings.centerId === null
       ? s.centerId === null && printFamilyKey(s.families) === familyKey
       : s.centerId !== null && (coupleKey(s.centerId, s.partnerId) === key || (s.partnerId === undefined && s.centerId === settings.centerId));
-  const rest = (doc.savedPrints ?? []).filter((s) => !same(s));
-  return { ...doc, savedPrints: [...rest, { ...settings }] };
+  const all = doc.savedPrints ?? [];
+  const rest = all.filter((s) => !same(s));
+  // Whoever the print was shared with keeps it.
+  const shared = [...new Set(all.filter(same).flatMap((s) => s.sharedWith ?? []))];
+  const { sharedWith: _shared, ...kept } = settings;
+  return { ...doc, savedPrints: [...rest, shared.length ? { ...kept, sharedWith: shared } : kept] };
+}
+
+/**
+ * The print of a couple laid out as another's (PrintSettings.layoutOf), saved: as that couple's print, shared
+ * with this one. What changed is theirs as well.
+ */
+function saveSharedPrint(doc: TreeDocument, settings: PrintSettings, of: LayoutCouple): TreeDocument {
+  const family = printFamily(doc, settings);
+  const { layoutOf: _of, ...rest } = settings;
+  const owner: PrintSettings = { ...rest, centerId: of.centerId, partnerId: of.partnerId };
+  if (of.partnerId === undefined) delete owner.partnerId;
+  const next = savePrintFor(doc, owner);
+  if (!family) return next;
+  return sharePrint(next, owner, family.id);
 }
 
 /** Forgets the preset for the given couple or set of target families. */
 export function forgetPrintFor(doc: TreeDocument, kept: PrintSettings): TreeDocument {
+  // Shared from another couple: only the sharing goes, their print stays.
+  if (kept.centerId && kept.layoutOf) {
+    const family = printFamily(doc, kept);
+    const at = ownerIndex(doc.savedPrints ?? [], kept.layoutOf);
+    return family && at >= 0 ? sharePrint(doc, doc.savedPrints![at], family.id, false) : doc;
+  }
   const key = coupleKey(kept.centerId, kept.partnerId);
   const all = doc.savedPrints ?? [];
   const familyKey = printFamilyKey(kept.families);
@@ -641,7 +769,7 @@ export function forgetPrintFor(doc: TreeDocument, kept: PrintSettings): TreeDocu
 /** Print settings kept for a couple, made the print's settings. */
 export function useSavedPrint(doc: TreeDocument, kept: PrintSettings): TreeDocument {
   // Who was left out is the studio's to hold (it is only kept with the saved print), not a setting of the print at hand.
-  const { omitted: _left, ...print } = kept;
+  const { omitted: _left, sharedWith: _shared, ...print } = kept;
   return { ...doc, print };
 }
 

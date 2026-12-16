@@ -209,6 +209,12 @@ function writePrint(w: XmlWriter, p: PrintSettings): void {
     ['targetCouple', p.centerId === null ? p.targetCoupleId : undefined],
     ['partner', p.partnerId ?? undefined],
     ['withPartner', p.partnerId === null ? false : undefined],
+    // Later in 1.9: the couple whose layout this is ("I3 I4"; "I3 -" with nobody beside them), and the couples it is shared with.
+    [
+      'layoutOf',
+      p.centerId && p.layoutOf ? [p.layoutOf.centerId, ...(p.layoutOf.partnerId !== undefined ? [p.layoutOf.partnerId ?? '-'] : [])].join(' ') : undefined,
+    ],
+    ['sharedWith', p.centerId && p.sharedWith?.length ? p.sharedWith.join(' ') : undefined],
     ['ancestors', reach(p.ancestors)],
     ['descendants', reach(p.descendants)],
     ['branches', reach(p.branches)],

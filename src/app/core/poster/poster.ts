@@ -31,6 +31,7 @@ import { unionMark } from '../layout/union-marks';
 import { diedAtBirth } from '../model/completeness';
 import { dateYear } from '../model/dates';
 import { initials, nameUnknown, surnameKey, unitingOf } from '../model/names';
+import { layoutSharers } from '../model/operations';
 import { isBrokenUp, relationshipStatus } from '../model/relationship';
 import { birthSurname, birthSurnameUnknown, maleSurnames } from '../model/surnames';
 import { TreeIndex } from '../model/tree-index';
@@ -118,6 +119,11 @@ export interface PosterResult {
   partnerId?: string;
   /** Who the families are laid out around: the person in the middle, or the one the shape of the tree gives for the whole family. */
   anchorId?: string;
+  /**
+   * The couple the page reaches out from (see scopeOptions): the person in the middle and their partner, or the couple
+   * whose layout is shared with them (PrintSettings.layoutOf). Not set for the whole family.
+   */
+  around?: { centerId: string; partnerId?: string };
   /**
    * Where the families' names are on the page, as shares of its width and height; `free` when placed by
    * hand or held at an anchor (PrintSettings.legendBox, legendAnchor) and not where the page puts them itself.
@@ -377,8 +383,14 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
   const fullIndex = new TreeIndex(input.doc);
   // Target-family printing selects the scope independently of the couple used for layout.
   const whole = settings.centerId === null && input.doc.people.length > 0;
-  const middle = whole ? undefined : pickCenter(input.doc, fullIndex, settings);
-  const partner = middle ? pickPartner(fullIndex, middle, settings) : undefined;
+  const own = whole ? undefined : pickCenter(input.doc, fullIndex, settings);
+  const ownPartner = own ? pickPartner(fullIndex, own, settings) : undefined;
+  // The layout of another couple's print (PrintSettings.layoutOf): the page reaches as far and is laid out around
+  // them; only the frame and the coloured lines are this couple's.
+  const lent = own && settings.layoutOf && fullIndex.person(settings.layoutOf.centerId) ? settings.layoutOf : undefined;
+  const middle = lent ? lent.centerId : own;
+  const partner = lent ? pickPartner(fullIndex, lent.centerId, { ...settings, partnerId: lent.partnerId }) : ownPartner;
+  const sharers = middle ? [middle, partner, ...layoutSharers(input.doc, middle, partner)] : [];
 
   const doc =
     middle || whole
@@ -386,11 +398,11 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
       : { ...input.doc, people: [], families: [] };
   const index = new TreeIndex(doc);
   const target = whole && settings.targetCoupleId ? index.family(settings.targetCoupleId) : undefined;
-  const [centerId, partnerId] = target?.partners.length === 2 ? target.partners : [middle, partner];
-  // Who the families are laid out around: the couple in the middle, or, for the whole family, the person the
-  // shape of the tree gives (as on the chart), so that its longest line runs down the middle.
-  const anchorId = centerId ?? chartAnchor(index);
-  const anchorPartner = centerId ? partnerId : anchorId && currentPartnerOf(index, anchorId);
+  const [centerId, partnerId] = target?.partners.length === 2 ? target.partners : [own, ownPartner];
+  // Who the families are laid out around: the couple in the middle (or the one whose layout this is), or, for the
+  // whole family, the person the shape of the tree gives (as on the chart), so that its longest line runs down the middle.
+  const anchorId = lent ? middle : (centerId ?? chartAnchor(index));
+  const anchorPartner = lent ? partner : centerId ? partnerId : anchorId && currentPartnerOf(index, anchorId);
   const measure = (t: string, f: FontSpec) => input.measure(t, cssFont(f)) + (f.letterSpacing ?? 0) * f.size * Math.max(0, Array.from(t).length - 1);
   const fit = (t: string, f: FontSpec, max: number) => fitText(t, f, max, measure);
 
@@ -465,7 +477,9 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
     ...(settings.strongLines ? { partnerGap: Math.max((settings.tight ? TIGHT_LAYOUT : LAYOUT).partnerGap ?? LAYOUT.partnerGap, STRONG_PARTNER_GAP) } : {}),
     ...gapsFor(settings, design.width),
     // Room round the couple in the middle for the frame round them.
-    halo: { ids: [centerId, partnerId].filter((id): id is string => !!id), pad: COUPLE_PAD + 2 },
+    // With the layout shared between couples (PrintSettings.layoutOf, sharedWith), round each of them, so that the
+    // page is the same whichever of them it is for.
+    halo: { ids: [...new Set([centerId, partnerId, ...sharers])].filter((id): id is string => !!id), pad: COUPLE_PAD + 2 },
   };
   const layouter = layouterFor(index, options, anchorId, anchorPartner);
   // Gaps widened by hand (PrintSettings.gaps): the arrangement found for the page stays, with those gaps wider,
@@ -1065,6 +1079,7 @@ export function* posterSteps(asked: PosterInput): Steps<PosterResult> {
     centerId,
     partnerId,
     anchorId,
+    around: middle ? { centerId: middle, partnerId: partner } : undefined,
     text: allText,
     legend: legendRect && {
       x: legendRect.x / W,

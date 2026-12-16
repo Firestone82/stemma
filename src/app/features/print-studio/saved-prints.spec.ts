@@ -312,3 +312,42 @@ describe('the Word document of a print', () => {
     expect(model.busy()).toBeNull();
   });
 });
+
+describe('a print layout shared with another couple in the studio', () => {
+  it('brings the layout back when they are chosen, highlighting them, until they have their own again', () => {
+    const store = TestBed.inject(TreeStore);
+    const model = TestBed.inject(PrintModel);
+    store.load(sampleDocument());
+    model.chooseMiddle('I11');
+    model.set({ partnerId: 'I15', paper: 'A1' });
+    model.set({ moves: { I3: { x: 40, y: 0 } } });
+    model.saveForMiddle(false);
+    const family = store.doc().families.find((f) => f.partners.length === 2 && !f.partners.includes('I11') && f.children.length > 0)!;
+    const [b1, b2] = family.partners;
+    model.shareWith(family.id, false);
+    expect(model.sharedCouples().map((c) => c.id)).toEqual([family.id]);
+    expect(model.savedDiffers()).toBe(false);
+
+    model.chooseMiddle(b1);
+    const print = store.doc().print!;
+    expect([print.centerId, print.partnerId, print.paper, print.moves, print.layoutOf]).toEqual([
+      b1,
+      b2,
+      'A1',
+      { I3: { x: 40, y: 0 } },
+      { centerId: 'I11', partnerId: 'I15' },
+    ]);
+    expect(model.saved()).toBeDefined();
+    expect(model.savedDiffers()).toBe(false);
+    expect(model.layoutNames()).toHaveLength(2);
+    // Swapping the two keeps the cards moved by hand: the layout is not theirs.
+    model.set({ centerId: b2, partnerId: b1 });
+    expect(store.doc().print?.moves).toEqual({ I3: { x: 40, y: 0 } });
+
+    model.ownLayout();
+    expect(store.doc().print?.layoutOf).toBeUndefined();
+    expect(store.doc().print?.moves).toBeUndefined();
+    expect(model.saved()).toBeUndefined();
+    expect(store.doc().savedPrints?.[0].sharedWith).toBeUndefined();
+  });
+});

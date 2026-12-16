@@ -342,6 +342,10 @@
     <!-- 1.9: nobody in the middle: the whole family on the page (center and partner are then left out). -->
     <xs:attribute name="wholeFamily" type="xs:boolean" default="false"/>
     <xs:attribute name="targetCouple" type="t:Id"/>
+    <!-- 1.9: laid out as another couple's print, "I3 I4" (their ids; "I3 -" with nobody beside them, "I3" with the partner the page chooses): only the highlight is this couple's. -->
+    <xs:attribute name="layoutOf" type="xs:string"/>
+    <!-- 1.9: in a saved print, the couples (family ids, "F3 F7") whose prints use its layout. -->
+    <xs:attribute name="sharedWith" type="xs:string"/>
     <!-- 1.9: selected target-family keys joined with |; | alone represents the empty surname. -->
     <xs:attribute name="families" type="xs:string"/>
     <!-- 1.9: families as close together as they go, with the least room between cards and lines. -->
