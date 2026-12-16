@@ -32,6 +32,8 @@ const IN_ADDRESS: { readonly [K in keyof PrintSettings]-?: boolean } = {
   centerId: true,
   targetCoupleId: true,
   partnerId: true,
+  layoutOf: true,
+  sharedWith: false,
   tight: true,
   cardGap: true,
   lineGap: true,

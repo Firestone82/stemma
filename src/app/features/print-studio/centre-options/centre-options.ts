@@ -190,6 +190,16 @@ export class CentreOptions {
     this.model.choosePartner(id ? id : null);
   }
 
+  /** Couples on the print its layout could be shared with; marked where they have a print saved of their own (sharing replaces it). */
+  protected readonly shareOptions = computed<SearchOption[]>(() => {
+    const mark = this.savedMark();
+    return this.model.shareChoices().map((c) => ({ id: c.id, label: c.label, mark: c.kept ? mark : undefined }));
+  });
+
+  protected share(familyId: string): void {
+    if (familyId) this.model.shareWith(familyId);
+  }
+
   /** Who the kept settings are for: the person in the middle, with their partner when the page shows one. */
   protected readonly savedName = computed(() => this.model.savedNames().join(' & '));
 
