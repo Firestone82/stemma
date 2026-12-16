@@ -58,7 +58,7 @@ const PREVIEW_PAD_Y = 24 + 14 + 12 + 22;
 export class PrintStudio {
   protected readonly model = inject(PrintModel);
   protected readonly t = inject(I18n).t;
-  private readonly ui = inject(UiState);
+  protected readonly ui = inject(UiState);
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly previewPane = viewChild(PrintPreview);
@@ -97,6 +97,11 @@ export class PrintStudio {
   protected readonly lineMenu = signal<LineMenuAsk | null>(null);
 
   /** The help on working with the page preview: selecting, moving, snapping, menus and keys. */
+  protected openQrRead(): void {
+    this.closeMenus();
+    this.ui.dialog.set({ kind: 'qr-read' });
+  }
+
   protected openHelp(): void {
     this.closeMenus();
     this.ui.dialog.set({ kind: 'print-help' });

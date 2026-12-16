@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Notice } from '../core/model/notice';
 import { DriveFile, DriveListing } from '../core/services/google-drive';
 import { TreeStore } from '../core/store/tree-store';
+import { isPrintOnly } from '../features/print-studio/print-address';
 import { TreeDocument } from '../core/model/types';
 
 export type Relation = 'parent' | 'partner' | 'child' | 'sibling';
@@ -21,6 +22,7 @@ export type DialogRequest =
   | { kind: 'xml'; xml: string; filename: string }
   | { kind: 'about' }
   | { kind: 'print-help' }
+  | { kind: 'qr-read' }
   | { kind: 'family-export' }
   | { kind: 'unsaved'; proceed: () => unknown }
   | { kind: 'part-export'; personId?: string }
@@ -45,6 +47,11 @@ export class UiState {
   readonly menu = signal<MenuName | null>(null);
   /** The print and export studio is open. */
   readonly printOpen = signal(false);
+  /**
+   * The app was opened as the print studio alone (`?view=print`, the link in a print's QR code): the studio stays
+   * open, and the editor cannot be reached from it.
+   */
+  readonly printOnly = signal(typeof location !== 'undefined' && isPrintOnly(location.search));
   /**
    * People left out of the print at hand by a click on their card or on a line, in the
    * order they were clicked. Not saved; cleared when the studio closes or another tree is opened.

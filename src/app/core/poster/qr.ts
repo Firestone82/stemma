@@ -6,14 +6,24 @@ export interface QrPath {
   d: string;
 }
 
+/** The most a QR code holds, in bytes, with the least error correction (version 40, L). */
+export const QR_MAX_BYTES = 2953;
+
 /**
- * The QR code for `text` (medium error correction, the smallest version it fits), as a path of the dark modules,
- * each row's runs drawn as one rectangle. The text is written byte by byte, so it must be ASCII (an address is).
+ * The QR code for `text` (medium error correction where it fits, low where only that does; the smallest version), as
+ * a path of the dark modules, each row's runs drawn as one rectangle. The text is written byte by byte, so it must
+ * be ASCII (an address is). Throws when it does not fit in a QR code at all (see QR_MAX_BYTES).
  */
 export function qrPath(text: string): QrPath {
-  const qr = qrcode(0, 'M');
-  qr.addData(text, 'Byte');
-  qr.make();
+  let qr = qrcode(0, 'M');
+  try {
+    qr.addData(text, 'Byte');
+    qr.make();
+  } catch {
+    qr = qrcode(0, 'L');
+    qr.addData(text, 'Byte');
+    qr.make();
+  }
   const size = qr.getModuleCount();
   let d = '';
   for (let row = 0; row < size; row++) {

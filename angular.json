@@ -29,7 +29,8 @@
               }
             ],
             "styles": ["src/styles/fonts.css", "node_modules/simplebar-core/dist/simplebar.css", "src/styles.scss"],
-            "inlineStyleLanguage": "scss"
+            "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": ["jsqr"]
           },
           "configurations": {
             "production": {
@@ -37,7 +38,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "750kB",
-                  "maximumError": "1.2MB"
+                  "maximumError": "1.25MB"
                 },
                 {
                   "type": "anyComponentStyle",
