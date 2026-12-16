@@ -1,4 +1,5 @@
 import { DECORATION_DENSITIES, PrintSettings } from '../../core/model/types';
+import { SHARE_PARAM } from '../../core/services/google-drive';
 
 /** The address of the print studio: the app's address with this after it, then the person and the settings (see printAddress). */
 export const PRINT_HASH = '#/print';
@@ -183,4 +184,14 @@ export function addressPatch(current: PrintSettings, wanted: Partial<PrintSettin
     if (!same(value, current[key])) patch[key] = value;
   }
   return patch as Partial<PrintSettings>;
+}
+
+/**
+ * The whole address that opens a print again (for the QR code on the page of settings): the app's own address, the
+ * tree's Drive file when it has one (`?drive=`, which opens it for anyone it is shared with) and the studio's address
+ * (from printAddress) after it.
+ */
+export function printLink(address: string, driveId?: string | null, at: { origin: string; pathname: string } = location): string {
+  const search = driveId ? `?${SHARE_PARAM}=${encodeURIComponent(driveId)}` : '';
+  return `${at.origin}${at.pathname}${search}${address}`;
 }

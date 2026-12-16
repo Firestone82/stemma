@@ -1043,6 +1043,7 @@ export const en = {
   'print.sp.title': 'Print settings',
   'print.sp.subtitle': 'everything needed to make this print again',
   'print.sp.footer': 'Made with Stemma on {date}',
+  'print.sp.qr': 'Scan to open this print\nin Stemma with these settings.\nChanges made by hand are not in it.',
   'print.sp.page': 'Page',
   'print.sp.paper': 'Paper',
   'print.sp.size': 'Size',
