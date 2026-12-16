@@ -21,6 +21,7 @@ export type DialogRequest =
   | { kind: 'xml'; xml: string; filename: string }
   | { kind: 'about' }
   | { kind: 'print-help' }
+  | { kind: 'qr-read' }
   | { kind: 'family-export' }
   | { kind: 'unsaved'; proceed: () => unknown }
   | { kind: 'part-export'; personId?: string }

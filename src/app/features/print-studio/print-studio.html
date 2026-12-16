@@ -5,6 +5,9 @@
     <button type="button" class="btn ghost help" [title]="t('print.help.open')" (click)="openHelp()">
       <stemma-icon name="help" [size]="17" />{{ t('print.help.button') }}
     </button>
+    <button type="button" class="btn ghost qr" [title]="t('print.qrRead.open')" (click)="openQrRead()">
+      <stemma-icon name="qr" [size]="17" />{{ t('print.qrRead.button') }}
+    </button>
     <stemma-history-buttons />
     <stemma-output-actions class="actions" />
   </header>

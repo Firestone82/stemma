@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  padding: 20px;
+  border: 1.5px dashed var(--rule-2);
+  border-radius: 10px;
+  color: var(--ink-2);
+  text-align: center;
+
+  &.over {
+    border-color: var(--kin);
+    background: color-mix(in srgb, var(--kin) 8%, transparent);
+  }
+}
+
+.camera {
+  width: min(100%, 420px);
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  background: #000;
+  object-fit: cover;
+}
+
+.hint {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+label.btn {
+  cursor: pointer;
+}
+
+.status.warn {
+  max-width: 62ch;
+  color: var(--danger);
+}

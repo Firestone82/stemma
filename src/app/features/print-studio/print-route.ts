@@ -2,7 +2,8 @@ import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, unt
 import { DEFAULT_PRINT, PrintSettings, effectivePrint, printDefaults } from '../../core/model/types';
 import { TreeStore } from '../../core/store/tree-store';
 import { UiState } from '../../state/ui-state';
-import { addressPatch, isPrintHash, printAddress, readPrintAddress } from './print-address';
+import { DocumentActions } from '../../state/document-actions';
+import { addressPatch, isPrintHash, printAddress, printLink, readPrintAddress, readPrintLink } from './print-address';
 import { PrintModel } from './print-model';
 
 export { PRINT_HASH, isPrintHash } from './print-address';
@@ -91,6 +92,28 @@ export class PrintRoute {
       if (this.pending()) return;
       untracked(() => this.write(open, want));
     });
+  }
+
+  /**
+   * Opens the print a link says (the text of a print's QR code, see printLink): its settings on the open tree, in the
+   * studio, as one step undo can take back. A link naming another tree in Drive opens that tree instead (the page goes
+   * there, as the link itself would). `invalid` for text that is not a print's link.
+   */
+  openLink(text: string): 'applied' | 'other-tree' | 'invalid' {
+    const link = readPrintLink(text);
+    if (!link) return 'invalid';
+    const actions = this.injector.get(DocumentActions);
+    const source = actions.source();
+    const current = actions.shared()?.id ?? (source?.kind === 'drive' ? source.file.id : null);
+    if (link.driveId && link.driveId !== current) {
+      location.assign(printLink(link.address, link.driveId));
+      return 'other-tree';
+    }
+    const wanted = readPrintAddress(link.address, this.defaults());
+    if (!wanted) return 'invalid';
+    this.ui.printOpen.set(true);
+    this.apply(wanted);
+    return 'applied';
   }
 
   /**

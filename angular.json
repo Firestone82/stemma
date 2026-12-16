@@ -29,7 +29,8 @@
               }
             ],
             "styles": ["src/styles/fonts.css", "node_modules/simplebar-core/dist/simplebar.css", "src/styles.scss"],
-            "inlineStyleLanguage": "scss"
+            "inlineStyleLanguage": "scss",
+            "allowedCommonJsDependencies": ["jsqr"]
           },
           "configurations": {
             "production": {

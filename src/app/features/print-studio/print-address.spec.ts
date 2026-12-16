@@ -1,5 +1,5 @@
 import { DEFAULT_PRINT, PrintSettings } from '../../core/model/types';
-import { addressPatch, isPrintHash, printAddress, printLink, readPrintAddress } from './print-address';
+import { addressPatch, isPrintHash, printAddress, printLink, readPrintAddress, readPrintLink } from './print-address';
 
 describe("the print studio's address", () => {
   const settings = (patch: Partial<PrintSettings> = {}): PrintSettings => ({ ...DEFAULT_PRINT, ...patch });
@@ -77,5 +77,21 @@ describe('printLink', () => {
 
   it('names the tree’s Drive file in front of it', () => {
     expect(printLink('#/print?person=I1', 'a b', at)).toBe('https://example.org/stemma/?drive=a%20b#/print?person=I1');
+  });
+});
+
+describe('readPrintLink', () => {
+  it('reads the studio address and the Drive file of a print link', () => {
+    expect(readPrintLink('https://example.org/stemma/?drive=abc#/print?person=I1&paper=A2')).toEqual({
+      address: '#/print?person=I1&paper=A2',
+      driveId: 'abc',
+    });
+    expect(readPrintLink(' http://localhost:4200/#/print?person=I1 ')).toEqual({ address: '#/print?person=I1', driveId: null });
+  });
+
+  it('turns down what is not a print link', () => {
+    expect(readPrintLink('hello')).toBeNull();
+    expect(readPrintLink('https://example.org/#/other')).toBeNull();
+    expect(readPrintLink('javascript:alert(1)//#/print')).toBeNull();
   });
 });

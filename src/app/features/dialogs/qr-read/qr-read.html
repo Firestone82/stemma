@@ -1,0 +1,32 @@
+<div class="dialog-body">
+  <h2>{{ t('dialog.qrRead.title') }}</h2>
+  <p>{{ t('dialog.qrRead.text') }}</p>
+  <div class="drop" [class.over]="dragging()" (drop)="onDrop($event)" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)">
+    @if (filming()) {
+      <video #video class="camera" muted playsinline></video>
+      <p class="hint">{{ t('dialog.qrRead.aim') }}</p>
+    } @else {
+      <stemma-icon name="qr" [size]="40" />
+      <p class="hint">{{ reading() ? t('dialog.qrRead.reading') : t('dialog.qrRead.drop') }}</p>
+    }
+    <div class="actions">
+      <label class="btn primary">
+        <stemma-icon name="image" [size]="16" />{{ t('dialog.qrRead.pick') }}
+        <input #file type="file" accept="image/*" class="visually-hidden" (change)="pick(file)" />
+      </label>
+      @if (canFilm) {
+        @if (filming()) {
+          <button type="button" class="btn" (click)="stopCamera()">{{ t('dialog.qrRead.stop') }}</button>
+        } @else {
+          <button type="button" class="btn" (click)="startCamera()"><stemma-icon name="camera" [size]="16" />{{ t('dialog.qrRead.camera') }}</button>
+        }
+      }
+    </div>
+  </div>
+  @if (problem(); as p) {
+    <p class="status warn" role="alert">{{ t(p === 'none' ? 'dialog.qrRead.none' : p === 'camera' ? 'dialog.qrRead.noCamera' : 'dialog.qrRead.notPrint') }}</p>
+  }
+</div>
+<div class="dialog-actions">
+  <button type="button" class="btn" (click)="close()">{{ t('common.close') }}</button>
+</div>

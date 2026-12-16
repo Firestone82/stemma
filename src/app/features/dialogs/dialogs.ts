@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { UiState } from '../../state/ui-state';
 import { AboutFormat } from './about-format/about-format';
 import { PrintHelp } from './print-help/print-help';
+import { QrRead } from './qr-read/qr-read';
 import { ConfirmDelete } from './confirm-delete/confirm-delete';
 import { ConfirmNew } from './confirm-new/confirm-new';
 import { FamilyExport } from './family-export/family-export';
@@ -30,6 +31,7 @@ import { UnsavedChanges } from './unsaved-changes/unsaved-changes';
     XmlExport,
     AboutFormat,
     PrintHelp,
+    QrRead,
     UnsavedChanges,
     DriveSetup,
     DriveOpen,

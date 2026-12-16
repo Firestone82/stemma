@@ -195,3 +195,19 @@ export function printLink(address: string, driveId?: string | null, at: { origin
   const search = driveId ? `?${SHARE_PARAM}=${encodeURIComponent(driveId)}` : '';
   return `${at.origin}${at.pathname}${search}${address}`;
 }
+
+/**
+ * What a print's link (printLink, read from its QR code) says: the studio's address in it and the Drive file it names.
+ * Null for text that is not such a link. A link from another copy of Stemma (another address) is read the same way.
+ */
+export function readPrintLink(text: string): { address: string; driveId: string | null } | null {
+  let url: URL;
+  try {
+    url = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (!isPrintHash(url.hash)) return null;
+  return { address: url.hash, driveId: url.searchParams.get(SHARE_PARAM)?.trim() || null };
+}

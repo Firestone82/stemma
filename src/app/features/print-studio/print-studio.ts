@@ -97,6 +97,11 @@ export class PrintStudio {
   protected readonly lineMenu = signal<LineMenuAsk | null>(null);
 
   /** The help on working with the page preview: selecting, moving, snapping, menus and keys. */
+  protected openQrRead(): void {
+    this.closeMenus();
+    this.ui.dialog.set({ kind: 'qr-read' });
+  }
+
   protected openHelp(): void {
     this.closeMenus();
     this.ui.dialog.set({ kind: 'print-help' });
