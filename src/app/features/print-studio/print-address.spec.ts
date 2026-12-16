@@ -1,5 +1,5 @@
 import { DEFAULT_PRINT, PrintSettings } from '../../core/model/types';
-import { addressPatch, isPrintHash, printAddress, isPrintOnly, printLink, readPrintAddress, readPrintLink } from './print-address';
+import { addressPatch, isPrintHash, printAddress, isPrintOnly, printLink, printTreeLink, readPrintAddress, readPrintLink } from './print-address';
 
 describe("the print studio's address", () => {
   const settings = (patch: Partial<PrintSettings> = {}): PrintSettings => ({ ...DEFAULT_PRINT, ...patch });
@@ -80,6 +80,12 @@ describe('printLink', () => {
   });
 });
 
+describe('printTreeLink', () => {
+  it('carries the packed tree and opens the print studio alone', () => {
+    expect(printTreeLink('AbC-_', { origin: 'https://example.org', pathname: '/stemma/' })).toBe('https://example.org/stemma/?qr=AbC-_&view=print#/print');
+  });
+});
+
 describe('isPrintOnly', () => {
   it('is on only for view=print', () => {
     expect(isPrintOnly('?view=print')).toBe(true);
@@ -94,8 +100,10 @@ describe('readPrintLink', () => {
     expect(readPrintLink('https://example.org/stemma/?drive=abc#/print?person=I1&paper=A2')).toEqual({
       address: '#/print?person=I1&paper=A2',
       driveId: 'abc',
+      tree: null,
     });
-    expect(readPrintLink(' http://localhost:4200/#/print?person=I1 ')).toEqual({ address: '#/print?person=I1', driveId: null });
+    expect(readPrintLink(' http://localhost:4200/#/print?person=I1 ')).toEqual({ address: '#/print?person=I1', driveId: null, tree: null });
+    expect(readPrintLink('https://example.org/?qr=AbC-_&view=print#/print')).toEqual({ address: '#/print', driveId: null, tree: 'AbC-_' });
   });
 
   it('turns down what is not a print link', () => {

@@ -31,13 +31,52 @@ export function settingsText(sheet: SettingsSheet): string {
   return [sheet.title, sheet.subtitle, sheet.footer, sheet.qrNote ?? '', ...sheet.sections.flatMap((s) => [s.heading, ...s.rows.flat()])].join(' ');
 }
 
+/** A QR code's modules are at least this big (about 0.42 mm), so a phone can still read a big one printed. */
+const QR_MODULE = 1.6;
+/** A small QR code is still drawn this big. */
+const QR_MIN_SIDE = 118;
+/** Rows are made tighter, down to this, to leave room for a big QR code. */
+const MIN_ROW = 15;
+
+/** Where each section starts, by column, and where each column ends, with rows `row` apart. */
+function placeSections(sheet: SettingsSheet, row: number, headH: number): { at: { col: number; y: number }[]; bottoms: number[]; heights: number[] } {
+  const { h } = SETTINGS_PAGE;
+  // Sections down the left column and then the right, a section never split across them.
+  const heights = sheet.sections.map((s) => headH + s.rows.length * row + 12);
+  const total = heights.reduce((a, b) => a + b, 0);
+  const room = h - 190 - 70;
+  const limit = Math.max(room, total / 2 + 40);
+  let col = 0;
+  let y = 190;
+  const bottoms = [190, 190];
+  const at = heights.map((height, i) => {
+    if (col === 0 && y - 190 + height > limit && i > 0) {
+      col = 1;
+      y = 190;
+    }
+    const place = { col, y };
+    y += height;
+    bottoms[col] = y;
+    return place;
+  });
+  return { at, bottoms, heights };
+}
+
 export function settingsPageSvg(sheet: SettingsSheet): string {
   const { w, h } = SETTINGS_PAGE;
   const m = 56;
   const colGap = 34;
   const colW = (w - m * 2 - colGap) / 2;
-  const row = 21;
   const headH = 48;
+  const foot = h - 70;
+  // The QR code wants room at the foot of a column: the rows close up until it has it.
+  const lines = (sheet.qrNote ?? '').split('\n').filter(Boolean);
+  const want = sheet.qr ? Math.max(QR_MIN_SIDE, (sheet.qr.size + 2) * QR_MODULE) : 0;
+  const noteAbove = want > colW - 180;
+  const need = want + (noteAbove ? lines.length * 17 + 10 : 0);
+  let row = 21;
+  let plan = placeSections(sheet, row, headH);
+  while (sheet.qr && row > MIN_ROW && foot - Math.min(...plan.bottoms) - 12 < need) plan = placeSections(sheet, --row, headH);
   const text = (x: number, y: number, s: string, size: number, fill: string, extra = '') =>
     `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${fill}" ${extra}>${escapeText(s)}</text>`;
   let out =
@@ -49,19 +88,8 @@ export function settingsPageSvg(sheet: SettingsSheet): string {
     text(w / 2, 128, sheet.subtitle, 15, palette.muted, `text-anchor="middle" font-family="${SANS}" font-style="italic"`) +
     `<path d="M${m},146H${w / 2 - 12}M${w / 2 + 12},146H${w - m}" stroke="${palette.accent}" stroke-width="0.8"/>` +
     `<path d="M${w / 2},140L${w / 2 + 6},146L${w / 2},152L${w / 2 - 6},146Z" fill="${palette.accent}"/>`;
-  // Sections down the left column and then the right, a section never split across them.
-  const heights = sheet.sections.map((s) => headH + s.rows.length * row + 12);
-  const total = heights.reduce((a, b) => a + b, 0);
-  const room = h - 190 - 70;
-  let col = 0;
-  let y = 190;
-  const bottoms = [190, 190];
-  const limit = Math.max(room, total / 2 + 40);
   sheet.sections.forEach((s, i) => {
-    if (col === 0 && y - 190 + heights[i] > limit && i > 0) {
-      col = 1;
-      y = 190;
-    }
+    const { col, y } = plan.at[i];
     const x = m + col * (colW + colGap);
     out += text(x, y + 20, s.heading.toUpperCase(), 13.5, palette.accent, `font-family="${SANS}" font-weight="700" letter-spacing="1.4"`);
     out += `<path d="M${x},${y + 28}H${x + colW}" stroke="${palette.cardEdge}" stroke-width="0.6"/>`;
@@ -70,23 +98,23 @@ export function settingsPageSvg(sheet: SettingsSheet): string {
       out += text(x, ry, label, 13.5, palette.muted, `font-family="${SANS}"`);
       out += text(x + colW, ry, value, 13.5, palette.ink, `text-anchor="end" font-family="${SANS}" font-weight="600"`);
     });
-    y += heights[i];
-    bottoms[col] = y;
   });
-  if (sheet.qr) out += qrCode(sheet.qr, sheet.qrNote ?? '', bottoms, m);
+  if (sheet.qr) out += qrCode(sheet.qr, lines, plan.bottoms, { m, colW, want, noteAbove });
   out += text(w / 2, h - 52, sheet.footer, 12, palette.faint, `text-anchor="middle" font-family="${SANS}" font-style="italic"`);
   return out + '</svg>';
 }
 
 /**
- * The QR code of the print's address at the foot of the column that ends higher, with its note beside it, towards the
- * middle of the page. Where the sections leave less room than it wants, it gets smaller (down to about 2 cm).
+ * The QR code of the print at the foot of the column that ends higher, `want` big where there is room (smaller where
+ * not), with its note beside it towards the middle of the page, or above it when the code is too wide for that.
  */
-function qrCode(qr: QrPath, note: string, bottoms: number[], m: number): string {
+function qrCode(qr: QrPath, lines: string[], bottoms: number[], at: { m: number; colW: number; want: number; noteAbove: boolean }): string {
   const { w, h } = SETTINGS_PAGE;
+  const { m, colW, want, noteAbove } = at;
   const col = bottoms[1] < bottoms[0] ? 1 : 0;
   const foot = h - 70;
-  const side = Math.max(80, Math.min(118, foot - bottoms[col] - 12));
+  const noteH = noteAbove ? lines.length * 17 + 10 : 0;
+  const side = Math.min(colW, Math.max(80, Math.min(want, foot - bottoms[col] - 12 - noteH)));
   const top = foot - side;
   const left = col === 0 ? m : w - m - side;
   // A module of quiet zone inside the square; the rest of the page round it is bare paper, light enough for any reader.
@@ -94,9 +122,8 @@ function qrCode(qr: QrPath, note: string, bottoms: number[], m: number): string 
   let out =
     `<g transform="translate(${(left + unit).toFixed(2)} ${(top + unit).toFixed(2)}) scale(${unit.toFixed(4)})">` +
     `<path d="${qr.d}" fill="${palette.ink}" shape-rendering="crispEdges"/></g>`;
-  const lines = note.split('\n').filter(Boolean);
-  const first = top + side / 2 + 4 - ((lines.length - 1) * 17) / 2;
-  const x = col === 0 ? left + side + 14 : left - 14;
+  const first = noteAbove ? top - noteH + 12 : top + side / 2 + 4 - ((lines.length - 1) * 17) / 2;
+  const x = noteAbove ? (col === 0 ? left : left + side) : col === 0 ? left + side + 14 : left - 14;
   const anchor = col === 0 ? 'start' : 'end';
   lines.forEach((line, i) => {
     out +=

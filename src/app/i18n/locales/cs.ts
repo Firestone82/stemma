@@ -1099,6 +1099,8 @@ export const cs: Catalogue = {
   'print.sp.title': 'Nastavení tisku',
   'print.sp.subtitle': 'vše, co je třeba k opakování tohoto tisku',
   'print.sp.footer': 'Vytvořeno v aplikaci Stemma dne {date}',
+  'print.sp.qrTree': 'Naskenujte a otevřete tento tisk\nve Stemmě. Lidé z tisku i celé nastavení\nvčetně ručních úprav jsou přímo v kódu.',
+  'file.qrFailed': 'Strom z tohoto QR kódu se nepodařilo přečíst.',
   'print.sp.qr': 'Naskenujte a otevřete tento tisk\nve Stemmě s tímto nastavením.\nRuční úpravy v něm nejsou.',
   'print.sp.page': 'Stránka',
   'print.sp.paper': 'Papír',

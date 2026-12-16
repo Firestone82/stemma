@@ -1,5 +1,6 @@
 import { DECORATION_DENSITIES, PrintSettings } from '../../core/model/types';
 import { SHARE_PARAM } from '../../core/services/google-drive';
+import { TREE_PARAM } from '../../core/poster/qr-tree';
 
 /** The address of the print studio: the app's address with this after it, then the person and the settings (see printAddress). */
 export const PRINT_HASH = '#/print';
@@ -209,10 +210,23 @@ export function printLink(address: string, driveId?: string | null, at: { origin
 }
 
 /**
- * What a print's link (printLink, read from its QR code) says: the studio's address in it and the Drive file it names.
+ * The address that opens a print by itself, its tree packed into it (`?qr=`, see packTree), as the print studio alone.
+ */
+export function printTreeLink(packed: string, at: { origin: string; pathname: string } = location): string {
+  return `${at.origin}${at.pathname}?${TREE_PARAM}=${packed}&${VIEW_PARAM}=${PRINT_VIEW}${PRINT_HASH}`;
+}
+
+/** The packed tree (see packTree) an address's query carries, or null. */
+export function packedTreeOf(search: string): string | null {
+  return new URLSearchParams(search).get(TREE_PARAM)?.trim() || null;
+}
+
+/**
+ * What a print's link (printLink or printTreeLink, read from its QR code) says: the studio's address in it, the Drive
+ * file it names and the tree packed into it.
  * Null for text that is not such a link. A link from another copy of Stemma (another address) is read the same way.
  */
-export function readPrintLink(text: string): { address: string; driveId: string | null } | null {
+export function readPrintLink(text: string): { address: string; driveId: string | null; tree: string | null } | null {
   let url: URL;
   try {
     url = new URL(text.trim());
@@ -221,5 +235,5 @@ export function readPrintLink(text: string): { address: string; driveId: string 
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (!isPrintHash(url.hash)) return null;
-  return { address: url.hash, driveId: url.searchParams.get(SHARE_PARAM)?.trim() || null };
+  return { address: url.hash, driveId: url.searchParams.get(SHARE_PARAM)?.trim() || null, tree: packedTreeOf(url.search) };
 }

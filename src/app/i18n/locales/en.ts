@@ -1058,6 +1058,8 @@ export const en = {
   'print.sp.title': 'Print settings',
   'print.sp.subtitle': 'everything needed to make this print again',
   'print.sp.footer': 'Made with Stemma on {date}',
+  'print.sp.qrTree': 'Scan to open this print in Stemma.\nThe people on it and all its settings,\nchanges by hand too, are in the code.',
+  'file.qrFailed': 'The tree in this QR code could not be read.',
   'print.sp.qr': 'Scan to open this print\nin Stemma with these settings.\nChanges made by hand are not in it.',
   'print.sp.page': 'Page',
   'print.sp.paper': 'Paper',

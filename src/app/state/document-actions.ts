@@ -2,13 +2,15 @@ import { toGedcom } from '../core/gedcom/gedcom';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { updateMeta, updateView } from '../core/model/operations';
 import { sampleDocument } from '../core/model/sample';
-import { ChildRelation, emptyDocument } from '../core/model/types';
+import { ChildRelation, TreeDocument, emptyDocument } from '../core/model/types';
 import { Autosave } from './autosave';
 import { ChartModel } from './chart-model';
 import { LegendEntry, familyDocument } from '../core/family-document/family-document';
 import { ChartLanguage } from '../core/lang/language';
 import { familyOutline, linkedFamilies } from '../core/family-document/outline';
 import { FileIo, PickerType, SaveOutcome, datedFilename } from '../core/services/file-io';
+import { unpackTree } from '../core/poster/qr-tree';
+import { packedTreeOf } from '../features/print-studio/print-address';
 import { DriveFile, DriveOutcome, DriveProgress, GoogleDrive, SHARE_PARAM, sharedFileId } from '../core/services/google-drive';
 import { LocalDetails, RecentFile, RecentFiles } from '../core/services/recent-files';
 import { ToastService } from '../core/services/toast';
@@ -95,12 +97,46 @@ export class DocumentActions {
    * never reopened from the browser's copy: the start page offers the recent files instead, which read the file afresh.
    */
   restore(): void {
+    const packed = typeof location === 'undefined' ? null : packedTreeOf(location.search);
+    if (packed) {
+      void this.openPacked(packed);
+      return;
+    }
     const id = typeof location === 'undefined' ? null : sharedFileId(location.search);
     if (id) {
       void this.openShared(id);
       return;
     }
     this.restoreOwn();
+  }
+
+  /**
+   * Opens the tree a print's QR code carries (`?qr=`, see printTree): a borrowed copy, like a shared one, that the
+   * browser does not keep and that leaves the person's own tree as it is. One that cannot be read opens their own.
+   */
+  private async openPacked(packed: string): Promise<void> {
+    this.ui.restoring.set(true);
+    let doc: TreeDocument | null;
+    try {
+      doc = parseTree(await unpackTree(packed)).doc;
+    } catch {
+      doc = null;
+    } finally {
+      this.ui.restoring.set(false);
+    }
+    if (!doc?.people.length) {
+      this.toast.error(this.i18n.t('file.qrFailed'));
+      this.restoreOwn();
+      return;
+    }
+    this.store.load(doc);
+    this.ui.home.set(false);
+    this.pending = null;
+    this.shared.set(null);
+    this.source.set(null);
+    this.fileBacked.set(false);
+    this.autosave.setAside();
+    this.autosave.enable();
   }
 
   /** The tree kept in the browser (see `restore`), without looking at the page's address. */

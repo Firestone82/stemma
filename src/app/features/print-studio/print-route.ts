@@ -3,7 +3,7 @@ import { DEFAULT_PRINT, PrintSettings, effectivePrint, printDefaults } from '../
 import { TreeStore } from '../../core/store/tree-store';
 import { UiState } from '../../state/ui-state';
 import { DocumentActions } from '../../state/document-actions';
-import { addressPatch, isPrintHash, printAddress, printLink, readPrintAddress, readPrintLink } from './print-address';
+import { addressPatch, isPrintHash, printAddress, printLink, printTreeLink, readPrintAddress, readPrintLink } from './print-address';
 import { PrintModel } from './print-model';
 
 export { PRINT_HASH, isPrintHash } from './print-address';
@@ -108,6 +108,13 @@ export class PrintRoute {
   openLink(text: string): 'applied' | 'other-tree' | 'invalid' {
     const link = readPrintLink(text);
     if (!link) return 'invalid';
+    // A print that carries its own tree opens by itself, as its link would: in a tab of its own, so the tree open
+    // here stays open (in this one where the browser does not allow another).
+    if (link.tree) {
+      const url = printTreeLink(link.tree);
+      if (!window.open(url, '_blank')) location.assign(url);
+      return 'other-tree';
+    }
     const actions = this.injector.get(DocumentActions);
     const source = actions.source();
     const current = actions.shared()?.id ?? (source?.kind === 'drive' ? source.file.id : null);
@@ -169,7 +176,7 @@ export class PrintRoute {
     // The tree the address is for is still being read.
     if (!this.store.doc().people.length) return;
     if (!at) {
-      history.pushState({ printBack: 1 } satisfies PrintEntry, '', want);
+      history.pushState({ printBack: 1 } satisfies PrintEntry, '', here(want));
       this.last = undefined;
       this.replaceNext = false;
       return;
@@ -183,13 +190,25 @@ export class PrintRoute {
     const now = Date.now();
     const quick = !!this.last && this.last.keys === keys && now - this.last.at < COALESCE_MS;
     if (this.replaceNext || quick) {
-      history.replaceState({ printBack: entry.printBack ?? null } satisfies PrintEntry, '', want);
+      history.replaceState({ printBack: entry.printBack ?? null } satisfies PrintEntry, '', here(want));
     } else {
-      history.pushState({ printBack: entry.printBack === null || entry.printBack === undefined ? null : entry.printBack + 1 } satisfies PrintEntry, '', want);
+      history.pushState(
+        { printBack: entry.printBack === null || entry.printBack === undefined ? null : entry.printBack + 1 } satisfies PrintEntry,
+        '',
+        here(want),
+      );
     }
     this.last = this.replaceNext ? undefined : { keys, at: now };
     this.replaceNext = false;
   }
+}
+
+/**
+ * The page's own address with `hash` after it. A bare `#…` would be read against the document's base (`/`), and lose
+ * the query: the tree a print's QR code carries (`?qr=`), `?view=print`, a shared tree's `?drive=`.
+ */
+function here(hash: string): string {
+  return location.pathname + location.search + hash;
 }
 
 /** The parameters two addresses differ in, as one text to compare. */

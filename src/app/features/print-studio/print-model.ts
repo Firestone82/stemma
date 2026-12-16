@@ -49,7 +49,9 @@ import { MessageKey } from '../../i18n/locales';
 import { STATUS_LABEL } from '../../i18n/labels';
 import { ChartModel } from '../../state/chart-model';
 import { DocumentActions } from '../../state/document-actions';
-import { printAddress, printLink } from './print-address';
+import { printAddress, printLink, printTreeLink } from './print-address';
+import { packTree, printTree } from '../../core/poster/qr-tree';
+import { serializeTree } from '../../core/xml/serializer';
 import { UiState } from '../../state/ui-state';
 import { leaders } from './group-moves';
 
@@ -1020,9 +1022,25 @@ export class PrintModel {
     const sheet = this.settingsSheet();
     if (!sheet || !this.settings().settingsPage) return undefined;
     // The QR code's maker is fetched only when a page of settings is made, so it stays out of the app's first download.
-    const { qrPath } = await import('../../core/poster/qr');
-    const withQr = { ...sheet, qr: qrPath(this.link()), qrNote: this.i18n.t('print.sp.qr') };
+    const { qrPath, QR_MAX_BYTES } = await import('../../core/poster/qr');
+    // The people on the page and the settings, in the code itself; where they are too many for it, only the settings.
+    const tree = await this.treeLink();
+    const fits = tree.length <= QR_MAX_BYTES;
+    const withQr = { ...sheet, qr: qrPath(fits ? tree : this.link()), qrNote: this.i18n.t(fits ? 'print.sp.qrTree' : 'print.sp.qr') };
     return this.exporter.withEmbeddedFonts(settingsPageSvg(withQr), settingsText(withQr));
+  }
+
+  /**
+   * The address that opens this print by itself in Stemma, for the QR code on the page of settings: the people on the
+   * page and the print's settings (see printTree), packed into it, so it needs no tree in the browser or in Drive.
+   */
+  private async treeLink(): Promise<string> {
+    const poster = this.poster();
+    const s = this.settings();
+    if (!poster) return '';
+    const print: PrintSettings = { ...s, centerId: s.centerId === null ? null : this.middleId() || undefined };
+    const packed = await packTree(serializeTree(printTree(this.store.doc(), poster.shown, print)));
+    return printTreeLink(packed);
   }
 
   /**
