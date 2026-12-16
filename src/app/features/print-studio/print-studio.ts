@@ -58,7 +58,7 @@ const PREVIEW_PAD_Y = 24 + 14 + 12 + 22;
 export class PrintStudio {
   protected readonly model = inject(PrintModel);
   protected readonly t = inject(I18n).t;
-  private readonly ui = inject(UiState);
+  protected readonly ui = inject(UiState);
 
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly previewPane = viewChild(PrintPreview);

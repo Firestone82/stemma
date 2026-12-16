@@ -86,6 +86,12 @@ export class PrintRoute {
     window.addEventListener('popstate', onPopState);
     // Without this a destroyed app (each test's injector) would still hear the history moving.
     inject(DestroyRef).onDestroy(() => window.removeEventListener('popstate', onPopState));
+    // Opened as the print studio alone (?view=print, the QR code's link): it opens again with each tree read, and
+    // is never left for the editor.
+    effect(() => {
+      if (!this.ui.printOnly() || this.ui.printOpen() || this.ui.restoring() || !this.store.doc().people.length) return;
+      untracked(() => this.ui.printOpen.set(true));
+    });
     effect(() => {
       const open = this.ui.printOpen();
       const want = this.address();
@@ -97,7 +103,7 @@ export class PrintRoute {
   /**
    * Opens the print a link says (the text of a print's QR code, see printLink): its settings on the open tree, in the
    * studio, as one step undo can take back. A link naming another tree in Drive opens that tree instead (the page goes
-   * there, as the link itself would). `invalid` for text that is not a print's link.
+   * there, staying in the editor's app unless it is already the print studio alone). `invalid` for text that is not a print's link.
    */
   openLink(text: string): 'applied' | 'other-tree' | 'invalid' {
     const link = readPrintLink(text);
@@ -106,7 +112,7 @@ export class PrintRoute {
     const source = actions.source();
     const current = actions.shared()?.id ?? (source?.kind === 'drive' ? source.file.id : null);
     if (link.driveId && link.driveId !== current) {
-      location.assign(printLink(link.address, link.driveId));
+      location.assign(printLink(link.address, link.driveId, location, this.ui.printOnly()));
       return 'other-tree';
     }
     const wanted = readPrintAddress(link.address, this.defaults());

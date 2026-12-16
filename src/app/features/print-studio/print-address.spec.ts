@@ -1,5 +1,5 @@
 import { DEFAULT_PRINT, PrintSettings } from '../../core/model/types';
-import { addressPatch, isPrintHash, printAddress, printLink, readPrintAddress, readPrintLink } from './print-address';
+import { addressPatch, isPrintHash, printAddress, isPrintOnly, printLink, readPrintAddress, readPrintLink } from './print-address';
 
 describe("the print studio's address", () => {
   const settings = (patch: Partial<PrintSettings> = {}): PrintSettings => ({ ...DEFAULT_PRINT, ...patch });
@@ -72,11 +72,20 @@ describe('printLink', () => {
   const at = { origin: 'https://example.org', pathname: '/stemma/' };
 
   it('puts the studio address after the app address', () => {
-    expect(printLink('#/print?person=I1', null, at)).toBe('https://example.org/stemma/#/print?person=I1');
+    expect(printLink('#/print?person=I1', null, at)).toBe('https://example.org/stemma/?view=print#/print?person=I1');
   });
 
   it('names the tree’s Drive file in front of it', () => {
-    expect(printLink('#/print?person=I1', 'a b', at)).toBe('https://example.org/stemma/?drive=a%20b#/print?person=I1');
+    expect(printLink('#/print?person=I1', 'a b', at)).toBe('https://example.org/stemma/?drive=a%20b&view=print#/print?person=I1');
+  });
+});
+
+describe('isPrintOnly', () => {
+  it('is on only for view=print', () => {
+    expect(isPrintOnly('?view=print')).toBe(true);
+    expect(isPrintOnly('?drive=x&view=print')).toBe(true);
+    expect(isPrintOnly('?drive=x')).toBe(false);
+    expect(isPrintOnly('')).toBe(false);
   });
 });
 

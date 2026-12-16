@@ -186,14 +186,26 @@ export function addressPatch(current: PrintSettings, wanted: Partial<PrintSettin
   return patch as Partial<PrintSettings>;
 }
 
+/** The address parameter (`?view=print`) that opens Stemma as the print studio alone, with no way to the editor. */
+export const VIEW_PARAM = 'view';
+export const PRINT_VIEW = 'print';
+
+/** Whether an address's query (location.search) asks for the print studio alone (see VIEW_PARAM). */
+export function isPrintOnly(search: string): boolean {
+  return new URLSearchParams(search).get(VIEW_PARAM) === PRINT_VIEW;
+}
+
 /**
  * The whole address that opens a print again (for the QR code on the page of settings): the app's own address, the
- * tree's Drive file when it has one (`?drive=`, which opens it for anyone it is shared with) and the studio's address
- * (from printAddress) after it.
+ * tree's Drive file when it has one (`?drive=`, which opens it for anyone it is shared with), `view=print` (unless
+ * `only` is false) so only the print studio opens, and the studio's address (from printAddress) after it.
  */
-export function printLink(address: string, driveId?: string | null, at: { origin: string; pathname: string } = location): string {
-  const search = driveId ? `?${SHARE_PARAM}=${encodeURIComponent(driveId)}` : '';
-  return `${at.origin}${at.pathname}${search}${address}`;
+export function printLink(address: string, driveId?: string | null, at: { origin: string; pathname: string } = location, only = true): string {
+  const params = new URLSearchParams();
+  if (driveId) params.set(SHARE_PARAM, driveId);
+  if (only) params.set(VIEW_PARAM, PRINT_VIEW);
+  const search = params.toString().replace(/\+/g, '%20');
+  return `${at.origin}${at.pathname}${search ? `?${search}` : ''}${address}`;
 }
 
 /**

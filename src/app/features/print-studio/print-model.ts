@@ -1294,6 +1294,8 @@ export class PrintModel {
   }
 
   close(): void {
+    // Opened as the print studio alone (UiState.printOnly): there is no editor to go back to.
+    if (this.ui.printOnly()) return;
     this.staged.set({});
     this.ui.printOpen.set(false);
     this.ui.clearPrintOmitted();
