@@ -48,6 +48,7 @@ import { MessageKey } from '../../i18n/locales';
 import { STATUS_LABEL } from '../../i18n/labels';
 import { ChartModel } from '../../state/chart-model';
 import { DocumentActions } from '../../state/document-actions';
+import { printAddress, printLink } from './print-address';
 import { UiState } from '../../state/ui-state';
 import { leaders } from './group-moves';
 
@@ -1014,7 +1015,22 @@ export class PrintModel {
   private async settingsSvg(): Promise<string | undefined> {
     const sheet = this.settingsSheet();
     if (!sheet || !this.settings().settingsPage) return undefined;
-    return this.exporter.withEmbeddedFonts(settingsPageSvg(sheet), settingsText(sheet));
+    // The QR code's maker is fetched only when a page of settings is made, so it stays out of the app's first download.
+    const { qrPath } = await import('../../core/poster/qr');
+    const withQr = { ...sheet, qr: qrPath(this.link()), qrNote: this.i18n.t('print.sp.qr') };
+    return this.exporter.withEmbeddedFonts(settingsPageSvg(withQr), settingsText(withQr));
+  }
+
+  /**
+   * The address that opens this print again in Stemma, for the QR code on the page of settings: the studio's address
+   * for these settings, with the tree's Drive file in front when it came from Drive.
+   */
+  private link(): string {
+    const doc = this.store.doc();
+    const actions = this.injector.get(DocumentActions);
+    const source = actions.source();
+    const driveId = actions.shared()?.id ?? (source?.kind === 'drive' ? source.file.id : null);
+    return printLink(printAddress(this.settings(), { ...DEFAULT_PRINT, ...printDefaults(doc.view) }, doc.meta.homePersonId), driveId);
   }
 
   /** The person the print is drawn around as the settings name them (the home person when they name nobody); empty for the whole family. */

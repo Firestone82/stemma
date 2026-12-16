@@ -1075,6 +1075,7 @@ export const cs: Catalogue = {
   'print.sp.title': 'Nastavení tisku',
   'print.sp.subtitle': 'vše, co je třeba k opakování tohoto tisku',
   'print.sp.footer': 'Vytvořeno v aplikaci Stemma dne {date}',
+  'print.sp.qr': 'Naskenujte a otevřete tento tisk\nve Stemmě s tímto nastavením.\nRuční úpravy v něm nejsou.',
   'print.sp.page': 'Stránka',
   'print.sp.paper': 'Papír',
   'print.sp.size': 'Velikost',

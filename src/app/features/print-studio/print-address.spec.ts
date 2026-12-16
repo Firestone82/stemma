@@ -1,5 +1,5 @@
 import { DEFAULT_PRINT, PrintSettings } from '../../core/model/types';
-import { addressPatch, isPrintHash, printAddress, readPrintAddress } from './print-address';
+import { addressPatch, isPrintHash, printAddress, printLink, readPrintAddress } from './print-address';
 
 describe("the print studio's address", () => {
   const settings = (patch: Partial<PrintSettings> = {}): PrintSettings => ({ ...DEFAULT_PRINT, ...patch });
@@ -65,5 +65,17 @@ describe("the print studio's address", () => {
   it('puts back to their defaults the settings an address does not name', () => {
     const current = settings({ paper: 'A1', tight: true, title: 'Old', moves: { I3: { x: 1, y: 1 } } });
     expect(addressPatch(current, { paper: 'A1', showFrame: false }, DEFAULT_PRINT)).toEqual({ tight: false, title: undefined, showFrame: false });
+  });
+});
+
+describe('printLink', () => {
+  const at = { origin: 'https://example.org', pathname: '/stemma/' };
+
+  it('puts the studio address after the app address', () => {
+    expect(printLink('#/print?person=I1', null, at)).toBe('https://example.org/stemma/#/print?person=I1');
+  });
+
+  it('names the tree’s Drive file in front of it', () => {
+    expect(printLink('#/print?person=I1', 'a b', at)).toBe('https://example.org/stemma/?drive=a%20b#/print?person=I1');
   });
 });

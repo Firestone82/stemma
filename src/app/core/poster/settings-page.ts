@@ -5,12 +5,19 @@
  */
 import { escapeText } from '../xml/xml-writer';
 import { palette } from './heritage';
+import type { QrPath } from './qr';
 
 export interface SettingsSheet {
   title: string;
   subtitle: string;
   sections: { heading: string; rows: [label: string, value: string][] }[];
   footer: string;
+  /**
+   * The print's address in Stemma as a QR code (see qrPath), drawn at the foot of the page with `qrNote` beside it, so
+   * scanning it opens the print with these settings again. Left out, the page has no code.
+   */
+  qr?: QrPath;
+  qrNote?: string;
 }
 
 /** A4 portrait in CSS pixels (96 per inch). */
@@ -21,7 +28,7 @@ const SANS = "'Alegreya Sans', 'Segoe UI', sans-serif";
 
 /** Every character the page uses, for embedding the fonts. */
 export function settingsText(sheet: SettingsSheet): string {
-  return [sheet.title, sheet.subtitle, sheet.footer, ...sheet.sections.flatMap((s) => [s.heading, ...s.rows.flat()])].join(' ');
+  return [sheet.title, sheet.subtitle, sheet.footer, sheet.qrNote ?? '', ...sheet.sections.flatMap((s) => [s.heading, ...s.rows.flat()])].join(' ');
 }
 
 export function settingsPageSvg(sheet: SettingsSheet): string {
@@ -48,6 +55,7 @@ export function settingsPageSvg(sheet: SettingsSheet): string {
   const room = h - 190 - 70;
   let col = 0;
   let y = 190;
+  const bottoms = [190, 190];
   const limit = Math.max(room, total / 2 + 40);
   sheet.sections.forEach((s, i) => {
     if (col === 0 && y - 190 + heights[i] > limit && i > 0) {
@@ -63,7 +71,37 @@ export function settingsPageSvg(sheet: SettingsSheet): string {
       out += text(x + colW, ry, value, 13.5, palette.ink, `text-anchor="end" font-family="${SANS}" font-weight="600"`);
     });
     y += heights[i];
+    bottoms[col] = y;
   });
+  if (sheet.qr) out += qrCode(sheet.qr, sheet.qrNote ?? '', bottoms, m);
   out += text(w / 2, h - 52, sheet.footer, 12, palette.faint, `text-anchor="middle" font-family="${SANS}" font-style="italic"`);
   return out + '</svg>';
+}
+
+/**
+ * The QR code of the print's address at the foot of the column that ends higher, with its note beside it, towards the
+ * middle of the page. Where the sections leave less room than it wants, it gets smaller (down to about 2 cm).
+ */
+function qrCode(qr: QrPath, note: string, bottoms: number[], m: number): string {
+  const { w, h } = SETTINGS_PAGE;
+  const col = bottoms[1] < bottoms[0] ? 1 : 0;
+  const foot = h - 70;
+  const side = Math.max(80, Math.min(118, foot - bottoms[col] - 12));
+  const top = foot - side;
+  const left = col === 0 ? m : w - m - side;
+  // A module of quiet zone inside the square; the rest of the page round it is bare paper, light enough for any reader.
+  const unit = side / (qr.size + 2);
+  let out =
+    `<g transform="translate(${(left + unit).toFixed(2)} ${(top + unit).toFixed(2)}) scale(${unit.toFixed(4)})">` +
+    `<path d="${qr.d}" fill="${palette.ink}" shape-rendering="crispEdges"/></g>`;
+  const lines = note.split('\n').filter(Boolean);
+  const first = top + side / 2 + 4 - ((lines.length - 1) * 17) / 2;
+  const x = col === 0 ? left + side + 14 : left - 14;
+  const anchor = col === 0 ? 'start' : 'end';
+  lines.forEach((line, i) => {
+    out +=
+      `<text x="${x.toFixed(1)}" y="${(first + i * 17).toFixed(1)}" font-size="12.5" fill="${palette.muted}" text-anchor="${anchor}" ` +
+      `font-family="${SANS}" font-style="italic">${escapeText(line)}</text>`;
+  });
+  return out;
 }
